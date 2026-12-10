@@ -16,7 +16,7 @@
 
   const App = window.D11App = {
     G: null, world: null, raf: 0, state: 'idle', calls: {}, P: null, entry: null, queue: [], speed: 1,
-    settings: Object.assign({ difficulty: 'professional', mode: 'default', speed: 1, audio: true, trail: false, reducedMotion: false, commentaryUrl: '', labels: true }, store.get('settings', {})),
+    settings: Object.assign({ difficulty: 'professional', mode: 'default', speed: 1, audio: true, trail: false, realPace: false, reducedMotion: false, commentaryUrl: '', labels: true }, store.get('settings', {})),
     dev: /[?&]dev=1/.test(location.search)
   };
   HE.audioOn = App.settings.audio;
@@ -355,7 +355,7 @@
         <div class="controls" id="controls"></div>
       </section>`);
     const cv = $('#cv3d');
-    App.world = new D11.World(cv);
+    App.world = D11.makeWorld(cv);
     App.world.trail = App.settings.trail;
     $('#hSpeed').value = String(App.settings.speed || 1);
     App.speed = +$('#hSpeed').value;
@@ -400,14 +400,14 @@
       const w = App.world;
       if (!w || !document.body.contains(w.cv)) return;
       if (App.state === 'playing') {
-        w.time += dt * App.speed * (App.slow || 1);
+        w.time += dt * App.speed * (App.slow || 1) * flightPace(w.time);
         playSounds(w.time);
         const P = App.P;
         // the decision window opens once the key moment has passed; the play carries on to the end
         if (w.time >= App.tDecide) { App.state = 'deciding'; afterPlay(); }
         w.dirty = true;
       } else if ((App.state === 'deciding' || App.state === 'between') && w.time < App.tEnd) {
-        w.time = Math.min(App.tEnd, w.time + dt * App.speed);
+        w.time = Math.min(App.tEnd, w.time + dt * App.speed * flightPace(w.time));
         playSounds(w.time);
         w.dirty = true;
       }
@@ -419,6 +419,13 @@
       App.raf = requestAnimationFrame(tick);
     };
     App.raf = requestAnimationFrame(tick);
+  }
+
+  /** Readable pace: from release until just after contact the ball plays slower than real time. */
+  function flightPace(t) {
+    if (App.settings.realPace || !App.P) return 1;
+    const tc = App.P.ball.tContact || 0.7;
+    return t > -0.12 && t < tc + 0.3 ? 0.65 : 1;
   }
 
   function playSounds(t) {
@@ -842,7 +849,7 @@
           const anim = () => { if (!document.body.contains(cv)) return; v.time = Math.min(2.2, (performance.now() - t0) / 1000 * 0.8); v.render(); if (v.time < 2.2) requestAnimationFrame(anim); };
           requestAnimationFrame(anim);
         } else {
-          const W = new D11.World(cv); W.setBall(ball, App.G.M, 'BEU', colours()); W.camMode = 'tv:keeperEnd'; W.applyCamera(true); W.time = ball.tContact; W.render();
+          const W = D11.makeWorld(cv); W.setBall(ball, App.G.M, 'BEU', colours()); W.camMode = 'tv:keeperEnd'; W.applyCamera(true); W.time = ball.tContact; W.render();
         }
         drawEdgeTrace($('#rvSnd', w), ball);
       }
@@ -877,7 +884,7 @@
     [{ id: 'ok', label: 'Ask for the decision', primary: true }], {
       wide: true,
       onOpen: w => {
-        W = new D11.World($('#tvCv', w)); W.setBall(b, G.M, 'BEU', colours()); W.camMode = 'tv:' + cams[0]; W.applyCamera(true);
+        W = D11.makeWorld($('#tvCv', w)); W.setBall(b, G.M, 'BEU', colours()); W.camMode = 'tv:' + cams[0]; W.applyCamera(true);
         t = Math.max(0, tKey - 0.6); W.time = t; W.render();
         const show = () => { W.time = t; W.dirty = true; W.render(); $('#tvT', w).textContent = 't = ' + t.toFixed(3) + ' s'; };
         $$('[data-cam]', w).forEach(x => x.onclick = () => { W.camMode = 'tv:' + x.dataset.cam; W.applyCamera(true); show(); });
@@ -1034,7 +1041,7 @@
     modal('Replay', `<canvas id="rpCv" class="tv big"></canvas><div class="tvctl"><button class="btn small" data-cam="eyes">Your view</button><button class="btn small" data-cam="tv:behindBowler">Behind the bowler</button><button class="btn small" data-cam="tv:sideOn">Side-on</button><button class="btn small" data-cam="tv:high">Overhead</button><label><input type="checkbox" id="rpTrail"> Show ball path</label></div><p class="muted">${esc(e.graded.map(g => g.why).join(' '))}</p>`, [{ id: 'ok', label: 'Close', primary: true }], {
       wide: true,
       onOpen: w => {
-        W = new D11.World($('#rpCv', w)); W.setBall(e.ball, App.G.M, e.role, colours()); W.camMode = 'eyes'; W.applyCamera(true);
+        W = D11.makeWorld($('#rpCv', w)); W.setBall(e.ball, App.G.M, e.role, colours()); W.camMode = 'eyes'; W.applyCamera(true);
         t = -1; const t0 = performance.now();
         const step = () => { if (!document.body.contains(W.cv)) { cancelAnimationFrame(raf); return; } W.time = -1 + ((performance.now() - t0) / 1000) % (e.ball.tEnd + 2); W.dirty = true; W.step(0.016); W.render(); raf = requestAnimationFrame(step); };
         raf = requestAnimationFrame(step);
@@ -1106,7 +1113,7 @@
         wide: true,
         onOpen: w => {
           if (d.mapOnly) { $('#drMap', w).style.height = '360px'; D11.drawFieldMap($('#drMap', w), b, G.M, { labels: true, assist: false }); return; }
-          W = new D11.World($('#drCv', w)); W.setBall(b, G.M, P.role, { bat: '#1d2b5c', field: '#7a1f2b' }); W.camMode = 'eyes'; W.applyCamera(true);
+          W = D11.makeWorld($('#drCv', w)); W.setBall(b, G.M, P.role, { bat: '#1d2b5c', field: '#7a1f2b' }); W.camMode = 'eyes'; W.applyCamera(true);
           const step = () => { if (!document.body.contains(W.cv)) return; W.time = Math.min(b.tEnd, -1.2 + (performance.now() - t0) / 1000); W.dirty = true; W.render(); raf = requestAnimationFrame(step); };
           raf = requestAnimationFrame(step);
         }
@@ -1120,7 +1127,7 @@
         onOpen: w => {
           if (d.mapOnly) return;
           if (d.hawk && b.D && b.D.struck) { const v = new HE.View3D($('#drCv2', w)); v.setDelivery(b.D); v.cam = JSON.parse(JSON.stringify(HE.VIEWS.hawk)); v.goal = null; v.people = 'ghost'; v.cloudOn = true; v.time = 3; v.render(); return; }
-          const W2 = new D11.World($('#drCv2', w)); W2.setBall(b, G.M, P.role, { bat: '#1d2b5c', field: '#7a1f2b' }); W2.trail = true;
+          const W2 = D11.makeWorld($('#drCv2', w)); W2.setBall(b, G.M, P.role, { bat: '#1d2b5c', field: '#7a1f2b' }); W2.trail = true;
           W2.camMode = d.cam || (d.frames ? 'tv:sideOn' : 'tv:behindBowler'); W2.applyCamera(true);
           W2.time = d.id === 'noball' ? -0.02 : d.frames ? b.res.runout ? b.res.runout.tBreak : b.tEnd : b.tEnd; W2.render();
         }
@@ -1208,6 +1215,7 @@
         <label>Default mode<select id="stMode"><option value="default">Default</option><option value="skip">Skip</option></select></label>
         <label><input type="checkbox" id="stAudio"> Sound (bat, pad, stumps, crowd)</label>
         <label><input type="checkbox" id="stTrail"> Visual aid: show the ball’s path</label>
+        <label><input type="checkbox" id="stReal"> Real ball speed (off: the ball in flight plays at 0.65× so it can be read, like Wobble Cricket)</label>
         <label><input type="checkbox" id="stLabels"> Field map labels</label>
         <label><input type="checkbox" id="stReduced"> Reduced motion</label>
       </div>
@@ -1215,12 +1223,12 @@
       <p class="muted">Off unless you deploy your own proxy (see <code>worker/</code> in the repository). Paste the proxy’s URL here, never an API key. Decisions, scoring and the Laws never depend on it.</p>
       <label>Commentary proxy URL<input id="stUrl" placeholder="https://your-worker.your-name.workers.dev"></label>
       <div class="row"><button class="btn" id="bHome">Back</button><button class="btn primary" id="bSave">Save</button></div></section>`);
-    $('#stDiff').value = s.difficulty; $('#stMode').value = s.mode; $('#stAudio').checked = s.audio; $('#stTrail').checked = s.trail; $('#stLabels').checked = s.labels; $('#stReduced').checked = s.reducedMotion; $('#stUrl').value = s.commentaryUrl || '';
+    $('#stDiff').value = s.difficulty; $('#stMode').value = s.mode; $('#stAudio').checked = s.audio; $('#stTrail').checked = s.trail; $('#stReal').checked = !!s.realPace; $('#stLabels').checked = s.labels; $('#stReduced').checked = s.reducedMotion; $('#stUrl').value = s.commentaryUrl || '';
     $('#bHome').onclick = home;
     $('#bSave').onclick = () => {
       const url = $('#stUrl').value.trim();
       if (url && /key=|AIza|AQ\.|sk-/.test(url)) { toast('That looks like it contains an API key. Use your proxy URL only.', 'bad'); return; }
-      Object.assign(s, { difficulty: $('#stDiff').value, mode: $('#stMode').value, audio: $('#stAudio').checked, trail: $('#stTrail').checked, labels: $('#stLabels').checked, reducedMotion: $('#stReduced').checked, commentaryUrl: url });
+      Object.assign(s, { difficulty: $('#stDiff').value, mode: $('#stMode').value, audio: $('#stAudio').checked, trail: $('#stTrail').checked, realPace: $('#stReal').checked, labels: $('#stLabels').checked, reducedMotion: $('#stReduced').checked, commentaryUrl: url });
       HE.audioOn = s.audio; store.set('settings', s); toast('Saved.'); home();
     };
   }

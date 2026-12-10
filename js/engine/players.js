@@ -53,19 +53,19 @@
     const s = scale;
     const legC = look.legs, top = look.shirt;
     const caps = [
-      [J.fL, J.kL, 0.06 * s, legC], [J.fR, J.kR, 0.06 * s, legC],
-      [J.kL, hipL, 0.075 * s, legC], [J.kR, hipR, 0.075 * s, legC],
-      [J.hip, J.chest, 0.15 * s, top], [J.chest, neck, 0.13 * s, top],
-      [J.sL, J.eL, 0.045 * s, top], [J.sR, J.eR, 0.045 * s, top],
-      [J.eL, J.hL, 0.04 * s, look.forearm || top], [J.eR, J.hR, 0.04 * s, look.forearm || top],
-      [J.sL, J.sR, 0.07 * s, top],
-      [J.fL, addv(J.fL, sc(f, 0.1 * s)), 0.045 * s, look.shoes || COL.shoes], [J.fR, addv(J.fR, sc(f, 0.1 * s)), 0.045 * s, look.shoes || COL.shoes],
-      [J.hL, J.hL, (look.bigHands ? 0.06 : 0.04) * s, look.hands || COL.skin], [J.hR, J.hR, (look.bigHands ? 0.06 : 0.04) * s, look.hands || COL.skin],
-      [J.head, J.head, 0.11 * s, look.head || COL.skin]
+      [J.fL, J.kL, 0.06 * s, legC, 'shin'], [J.fR, J.kR, 0.06 * s, legC, 'shin'],
+      [J.kL, hipL, 0.075 * s, legC, 'thigh'], [J.kR, hipR, 0.075 * s, legC, 'thigh'],
+      [J.hip, J.chest, 0.15 * s, top, 'torso'], [J.chest, neck, 0.13 * s, top, 'chest'],
+      [J.sL, J.eL, 0.045 * s, top, 'arm'], [J.sR, J.eR, 0.045 * s, top, 'arm'],
+      [J.eL, J.hL, 0.04 * s, look.forearm || top, 'fore'], [J.eR, J.hR, 0.04 * s, look.forearm || top, 'fore'],
+      [J.sL, J.sR, 0.07 * s, top, 'shoulders'],
+      [J.fL, addv(J.fL, sc(f, 0.1 * s)), 0.045 * s, look.shoes || COL.shoes, 'shoe'], [J.fR, addv(J.fR, sc(f, 0.1 * s)), 0.045 * s, look.shoes || COL.shoes, 'shoe'],
+      [J.hL, J.hL, (look.bigHands ? 0.06 : 0.04) * s, look.hands || COL.skin, look.bigHands ? 'glove' : 'hand'], [J.hR, J.hR, (look.bigHands ? 0.06 : 0.04) * s, look.hands || COL.skin, look.bigHands ? 'glove' : 'hand'],
+      [J.head, J.head, 0.11 * s, look.head || COL.skin, look.head === COL.helmet || look.head === '#20263a' || look.head === '#1d2b5c' ? 'helmet' : 'head']
     ];
-    if (look.hat === 'cap') caps.push([addv(J.head, [0, 0.06 * s, 0]), addv(J.head, addv([0, 0.05 * s, 0], sc(f, 0.13 * s))), 0.07 * s, COL.cap]);
-    if (look.hat === 'umpire') caps.push([addv(J.head, [0, 0.08 * s, 0]), addv(J.head, [0, 0.1 * s, 0]), 0.17 * s, COL.umpHat]);
-    return { caps, J, r };
+    if (look.hat === 'cap') caps.push([addv(J.head, [0, 0.06 * s, 0]), addv(J.head, addv([0, 0.05 * s, 0], sc(f, 0.13 * s))), 0.07 * s, COL.cap, 'cap']);
+    if (look.hat === 'umpire') caps.push([addv(J.head, [0, 0.08 * s, 0]), addv(J.head, [0, 0.1 * s, 0]), 0.17 * s, COL.umpHat, 'umpHat']);
+    return { caps, J, r, f };
   }
 
   // ---------- field placings (dx = metres towards the off side, dz = metres behind the batter's stumps) ----------
@@ -173,17 +173,17 @@
     const u = sc(dir, 1 / dl);
     const bladeA = addv(G, sc(u, 0.28)), bladeB = addv(G, sc(u, 0.86));
     const caps = [
-      [front, kF, 0.075, COL.pads], [back, kB, 0.075, COL.pads],
-      [kF, hipF, 0.08, COL.whites], [kB, hipB, 0.08, COL.whites],
-      [hip, chest, 0.16, COL.whites], [chest, neck, 0.13, COL.whites], [shF, shB, 0.07, COL.whites],
-      [shF, eF, 0.048, COL.whites], [shB, eB, 0.048, COL.whites],
-      [eF, G, 0.042, COL.whitesDark], [eB, G, 0.042, COL.whitesDark],
-      [front, addv(front, sc(f, 0.12)), 0.05, COL.shoes], [back, addv(back, sc(f, 0.12)), 0.05, COL.shoes],
-      [G, bladeA, 0.018, COL.grip], [bladeA, bladeB, 0.052, COL.bat, 'flat'],
-      [G, G, 0.055, COL.gloves],
-      [head, head, 0.125, COL.helmet], [addv(head, sc(r, -0.1)), addv(addv(head, sc(r, -0.11)), [0, -0.06, 0]), 0.05, '#9aa4b8']
+      [front, kF, 0.075, COL.pads, 'pad'], [back, kB, 0.075, COL.pads, 'pad'],
+      [kF, hipF, 0.08, COL.whites, 'thigh'], [kB, hipB, 0.08, COL.whites, 'thigh'],
+      [hip, chest, 0.16, COL.whites, 'torso'], [chest, neck, 0.13, COL.whites, 'chest'], [shF, shB, 0.07, COL.whites, 'shoulders'],
+      [shF, eF, 0.048, COL.whites, 'arm'], [shB, eB, 0.048, COL.whites, 'arm'],
+      [eF, G, 0.042, COL.whitesDark, 'fore'], [eB, G, 0.042, COL.whitesDark, 'fore'],
+      [front, addv(front, sc(f, 0.12)), 0.05, COL.shoes, 'shoe'], [back, addv(back, sc(f, 0.12)), 0.05, COL.shoes, 'shoe'],
+      [G, bladeA, 0.018, COL.grip, 'grip'], [bladeA, bladeB, 0.052, COL.bat, 'flat'],
+      [G, G, 0.055, COL.gloves, 'glove'],
+      [head, head, 0.125, COL.helmet, 'helmet'], [addv(head, sc(r, -0.1)), addv(addv(head, sc(r, -0.11)), [0, -0.06, 0]), 0.05, '#9aa4b8', 'grille']
     ];
-    return { id: 'batter', caps, pos: hip };
+    return { id: 'batter', caps, pos: hip, f, G, T };
   }
 
   // ---------- the bowler ----------
@@ -236,9 +236,9 @@
     const handL = addv(shL, sc(lDir, 0.6 * scale)), elbL = addv(shL, sc(lDir, 0.3 * scale));
     // replace the arm capsules
     const caps = fig.caps.filter((c, i) => ![6, 7, 8, 9, 13, 14].includes(i));
-    caps.push([shR, elb, 0.045 * scale, COL.whites], [elb, hand, 0.04 * scale, COL.whites], [hand, hand, 0.04 * scale, COL.skin]);
-    caps.push([shL, elbL, 0.045 * scale, COL.whites], [elbL, handL, 0.04 * scale, COL.whites], [handL, handL, 0.04 * scale, COL.skin]);
-    return { id: 'bowler', caps, pos: fig.J.hip, hand };
+    caps.push([shR, elb, 0.045 * scale, COL.whites, 'arm'], [elb, hand, 0.04 * scale, COL.whites, 'fore'], [hand, hand, 0.04 * scale, COL.skin, 'hand']);
+    caps.push([shL, elbL, 0.045 * scale, COL.whites, 'arm'], [elbL, handL, 0.04 * scale, COL.whites, 'fore'], [handL, handL, 0.04 * scale, COL.skin, 'hand']);
+    return { id: 'bowler', caps, pos: fig.J.hip, hand, f };
   }
   HE.bowlerHand = (D, t) => bowler(D, t).hand;
   HE.figure = figure;

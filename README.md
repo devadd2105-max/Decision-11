@@ -48,7 +48,8 @@ All teams, players, officials and venues are fictional.
 - Plain JavaScript, HTML and CSS. No frameworks, no build step, no outside requests. It works offline from `file://`.
 - `js/engine/`: ball physics, ball tracking, players, sound and the 3D canvas renderer (shared with Hawk-Eye Lab).
 - `js/core/`: the Laws and playing conditions, teams, fields, the ball simulation (truth), the rules engine (correct calls and scoring), the scorebook, match management and Iconic Incidents. None of it touches the page, so the same code runs in the browser and in the Node tests.
-- `js/ui/`: the umpire's-eye 3D world and the screens.
+- `js/ui/`: the umpire's-eye 3D world and the screens. `gl.js` is a small WebGL 2 renderer (lit solid shapes, sun shadow map, haze) in the style of Wobble Cricket, and `world3d.js` draws the ground, crowd, floodlights and players with it. Browsers without WebGL 2 fall back to the 2D canvas view.
+- The ball in flight plays at 0.65× by default so it can be read (Settings → Real ball speed turns this off). Only the picture slows down; the truth and the calls are unchanged.
 - Every match comes from a seed, so the same match can be replayed exactly. A save is the setup plus the log of your calls.
 
 ## Tests

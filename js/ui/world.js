@@ -188,10 +188,8 @@
   // ---------------------------------------------------------------------------------------------
   const look = (shirt, legs, extra) => Object.assign({ legs: legs || shirt, shirt, head: '#8d5b3f' }, extra || {});
 
-  World.prototype.render = function () {
-    this.resize();
-    const g = this.ctx;
-    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  /** Follow the ball with the umpire's eyes (and the glance down at the front foot). */
+  World.prototype.followCam = function () {
     // follow the ball with the eyes
     if (this.camMode === 'eyes' && this.followBall && this.ball) {
       const e = this.eyes();
@@ -208,6 +206,26 @@
       }
       this.setEye(e, true);
     }
+  };
+
+  /** Which sets of stumps are broken at the current time. */
+  World.prototype.brokenAt = function (t) {
+    const b = this.ball, broken = { A: false, B: false };
+    if (b) {
+      if (b.contact === 'stumps' && b.flight.atStumps && t >= b.flight.atStumps.t) broken.B = true;
+      if (b.res.runout && t >= b.res.runout.tBreak && !b.res.runout.fumbled) broken[b.res.runout.end === 'bowler' ? 'A' : 'B'] = true;
+      if (b.res.stumping && t >= b.tContact + 0.25) broken.B = true;
+      if (b.hitWicket && b.hitWicket.out && t >= b.tContact + 0.15) broken.B = true;
+      if (b.nonStriker && t >= -0.3) broken.A = true;
+    }
+    return broken;
+  };
+
+  World.prototype.render = function () {
+    this.resize();
+    const g = this.ctx;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.followCam();
     this.setupCamera();
     const W = this.W, H = this.H;
     const M = this.M;
@@ -255,14 +273,7 @@
     const items = [];
     const self = this;
     const b = this.ball, t = this.time;
-    const broken = { A: false, B: false };
-    if (b) {
-      if (b.contact === 'stumps' && b.flight.atStumps && t >= b.flight.atStumps.t) broken.B = true;
-      if (b.res.runout && t >= b.res.runout.tBreak && !b.res.runout.fumbled) broken[b.res.runout.end === 'bowler' ? 'A' : 'B'] = true;
-      if (b.res.stumping && t >= b.tContact + 0.25) broken.B = true;
-      if (b.hitWicket && b.hitWicket.out && t >= b.tContact + 0.15) broken.B = true;
-      if (b.nonStriker && t >= -0.3) broken.A = true;
-    }
+    const broken = this.brokenAt(t);
     items.push({ z: this.toCam([0, 0.35, 0])[2], draw: () => self.stumps(0, broken.A) });
     items.push({ z: this.toCam([0, 0.35, L])[2], draw: () => self.stumps(L, broken.B) });
     if (b) {
@@ -271,12 +282,12 @@
       // bowler (stops in the delivery stride for a run-out attempt at the non-striker)
       const tb = b.nonStriker ? Math.min(t, -0.3) : t;
       const bw = HE.bowlerFig(b.D, tb);
-      this.pushFig(items, bw.caps.map(c => [c[0], c[1], c[2], c[3] === HE.COL.whites ? cols.field : c[3]]), bw.pos);
+      this.pushFig(items, bw.caps.map(c => [c[0], c[1], c[2], c[3] === HE.COL.whites ? cols.field : c[3], c[4]]), bw.pos);
       // striker
       const rS = this.runnerZ('S', t);
       if (!rS.running && rS.z === L - C.crease - 0.2 && !(b.res.runTiming && (b.res.runs || b.res.runout) && t > b.tContact + 0.5)) {
         const st = HE.batterFig(b.D, Math.min(t, (b.D.struck ? b.D.impact.t : b.tContact) + 0.6));
-        this.pushFig(items, st.caps.map(c => [c[0], c[1], c[2], c[3] === HE.COL.whites ? cols.bat : c[3]]), st.pos);
+        this.pushFig(items, st.caps.map(c => [c[0], c[1], c[2], c[3] === HE.COL.whites ? cols.bat : c[3], c[4]]), st.pos);
       } else this.runner(items, [off * 0.35, 0, rS.z], rS, cols.bat, t);
       // non-striker
       let rN = this.runnerZ('N', t);
