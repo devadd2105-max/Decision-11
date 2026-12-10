@@ -550,6 +550,15 @@
   GLWorld.prototype.render = function () {
     const G = D11.GL;
     if (!G || !G.ok) return D11.World.prototype.render.call(this);
+    try { return this.render3d(); } catch (e) {
+      // the device could not draw the 3D picture: switch to the 2D view for good rather than show nothing
+      if (root.console) console.warn('3D view off:', e && e.message);
+      G.disable();
+      return D11.World.prototype.render.call(this);
+    }
+  };
+  GLWorld.prototype.render3d = function () {
+    const G = D11.GL;
     this.resize();
     const g = this.ctx;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -611,7 +620,7 @@
     env.cheer = cheer;
     // centre the sun's shadow map on what we are looking at, near the middle
     const focus = this.camMode === 'eyes' || this.camMode.startsWith('tv:') ? (bp && b.hit && t > b.tContact + 0.3 ? [bp[0], 0, bp[2]] : [0, 0, ZC]) : [this.cam.t[0], 0, this.cam.t[2]];
-    const q = Math.min(this.dpr, G.isLow() ? 1 : 1.75);
+    const q = Math.min(this.dpr, G.isLow() ? 1 : G.mobile ? 1.25 : 1.75);
     const w = Math.max(2, Math.round(this.W * q)), h = Math.max(2, Math.round(this.H * q));
     this._buildMs = performance.now() - this._t0;
     if (G.render([ground], { eye: this.eye, r: this.r, u: this.u, f: this.f, F: this.F, W: this.W, H: this.H }, env, focus, w, h)) G.blit(g, w, h, this.W, this.H);

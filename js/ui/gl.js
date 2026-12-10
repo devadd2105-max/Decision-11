@@ -17,7 +17,8 @@
 
   // material ids (the 13th vertex float)
   const MAT = { plain: 0, grass: 1, pitch: 2, tex: 3, screen: 4, skin: 5, cloth: 6, gloss: 7, wood: 8, paint: 9, lamp: 10, crowd: 11, blob: 12, metal: 13, hair: 14, glow: 15 };
-  const NEAR = 0.1, FAR = 2000, SHADOW = 2048, STRIDE = 13;
+  const MOBILE = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || '')));
+  const NEAR = 0.1, FAR = 2000, SHADOW = MOBILE ? 1024 : 2048, STRIDE = 13;
   const canvas = document.createElement('canvas');
   canvas.width = 2; canvas.height = 2;
   let gl = null;
@@ -533,7 +534,7 @@
   function init() {
     floatOK = !!gl.getExtension('EXT_color_buffer_float');
     gl.getExtension('OES_texture_float_linear');
-    samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+    samples = MOBILE ? 0 : Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
     prog = program(VS, FS, ['eye', 'right', 'up', 'fwd', 'scale', 'depth', 'lR', 'lU', 'lF', 'cNear', 'cFar', 'ext', 'pass', 'time', 'cheer',
       'shadows', 'farReady', 'mapN', 'mapF', 'atlas', 'sun', 'sunCol', 'skyCol', 'gndCol', 'fogCol', 'fogK', 'texel', 'night', 'l2', 'l2c', 'l3', 'l3c', 'l4', 'l4c', 'field', 'pitchKind', 'pitchL'], U);
     sky = program(SKY_VS, SKY_FS, ['right', 'up', 'fwd', 'sun', 'fogCol', 'scale', 'time', 'night', 'cloud'], US);
@@ -577,6 +578,10 @@
     gl.bindRenderbuffer(gl.RENDERBUFFER, o.rDepth);
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.rDepth);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      if (floatOK) { floatOK = false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(o.rTex); gl.deleteFramebuffer(o.rFbo); gl.deleteRenderbuffer(o.rDepth); fb = null; return targets(w, h); }
+      throw new Error('render target incomplete');
+    }
     if (ms > 1) {
       o.msFbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, o.msFbo);
       o.msColor = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, o.msColor);
@@ -723,7 +728,7 @@
   }
 
   D11.GL = {
-    get ok() { return ok; }, canvas, begin, render, blit, scenery, forget, MAT, atlas,
+    get ok() { return ok; }, disable() { ok = false; }, mobile: MOBILE, canvas, begin, render, blit, scenery, forget, MAT, atlas,
     face, quad, box, sphere, blob3, dome, limb, loft, blade, contact, withMat, material(m) { const w = curMat; curMat = m; return w; }, COARSE, FINE, JOINT, TINY,
     buildAtlas, setScreen: lines => drawScreen(lines), hasAtlas: () => !!atlasTex,
     setLow(on) { low = !!on; }, isLow: () => low,
