@@ -342,6 +342,7 @@
               <button class="btn small" id="vEyes" title="Your eyes">Your eyes</button>
               <button class="btn small" id="vFree" title="Look around (drag)">Look around</button>
               <button class="btn small hidden" id="vReplay">Replay (training)</button>
+              <button class="btn small hidden" id="vSkip" title="Jump to the end of this ball">\u23e9 Ball dead</button>
               <span class="muted" id="vHint"></span>
             </div>
           </div>
@@ -361,6 +362,7 @@
     $('#hSpeed').onchange = () => { App.speed = +$('#hSpeed').value; App.settings.speed = App.speed; store.set('settings', App.settings); };
     $('#hMenu').onclick = menu;
     $('#hRoom').onclick = controlRoom;
+    $('#vSkip').onclick = () => { if (!App.P) return; App.world.time = App.tEnd; App.world.dirty = true; if (App.state === 'playing') { App.state = 'deciding'; afterPlay(); } };
     $('#vEyes').onclick = () => { App.world.camMode = 'eyes'; App.world.applyCamera(); App.world.dirty = true; };
     $('#vFree').onclick = () => { App.world.camMode = 'free'; App.world.dirty = true; toast('Drag to look around; scroll to zoom.'); };
     App.world.onUserMove = () => { App.world.camMode = 'free'; };
@@ -401,10 +403,17 @@
         w.time += dt * App.speed * (App.slow || 1);
         playSounds(w.time);
         const P = App.P;
-        if (P && P.ball.appeal && !App._appealShown && w.time > (P.ball.tEnd - 0.9)) { App._appealShown = true; showAppeal(P.ball); }
-        if (w.time >= App.tEnd) { w.time = App.tEnd; App.state = 'deciding'; afterPlay(); }
+        // the decision window opens once the key moment has passed; the play carries on to the end
+        if (w.time >= App.tDecide) { App.state = 'deciding'; afterPlay(); }
+        w.dirty = true;
+      } else if ((App.state === 'deciding' || App.state === 'between') && w.time < App.tEnd) {
+        w.time = Math.min(App.tEnd, w.time + dt * App.speed);
+        playSounds(w.time);
         w.dirty = true;
       }
+      if (App.P && App.P.ball.appeal && !App._appealShown && !App._replaying && w.time > Math.min(App.tEnd - 0.9, App.tDecide - 0.5)) { App._appealShown = true; showAppeal(App.P.ball); }
+      const sk = $('#vSkip');
+      if (sk) sk.classList.toggle('hidden', !(App.P && w.time > -0.2 && w.time < App.tEnd - 0.3));
       if (w.step(dt)) w.dirty = true;
       if (w.dirty) w.render();
       App.raf = requestAnimationFrame(tick);
@@ -490,7 +499,17 @@
     }
     App.world.time = -(HE.preRoll(P.ball.D) + 0.3);
     App.tEnd = P.ball.tEnd + 0.4;
+    App.tDecide = decideTime(P.ball, App.tEnd);
     App.state = 'playing';
+  }
+
+  /** When the umpire has seen enough to decide: shortly after the last key moment of the ball. */
+  function decideTime(b, tEnd) {
+    let t = b.tContact != null && b.tContact > 0 ? b.tContact : (b.flight && b.flight.atCrease ? b.flight.atCrease.t : 0.7);
+    if (b.res.runout && b.res.runout.tBreak != null) t = Math.max(t, b.res.runout.tBreak);
+    if (b.res.catch && b.res.catch.t != null) t = Math.max(t, b.res.catch.t);
+    if (b.res.stumping) t = Math.max(t, (b.tContact || 0.7) + 0.35);
+    return Math.min(tEnd, t + 1.0);
   }
 
   function colours() {
@@ -582,7 +601,7 @@
     $$('#controls [data-c]').forEach(b => b.onclick = () => control(b.dataset.c));
     if ($('#nbWhy')) $('#nbWhy').onchange = e => { App.calls.nb = e.target.value; };
     $('#vReplay').classList.toggle('hidden', !(G.M.difficulty === 'beginner' && App.state === 'deciding' && App.replays < 1));
-    $('#vReplay').onclick = () => { App.replays++; App.world.time = -0.5; App.state = 'playing'; App.slow = 0.5; App.tEnd = P.ball.tEnd + 0.4; App._replaying = true; renderControls(); };
+    $('#vReplay').onclick = () => { App.replays++; App.world.time = -0.5; App.state = 'playing'; App.slow = 0.5; App.tEnd = P.ball.tEnd + 0.4; App.tDecide = App.tEnd; App._replaying = true; renderControls(); };
   }
 
   function canRefer(P) {
