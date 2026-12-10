@@ -386,6 +386,7 @@
     $('#hRole').className = 'role ' + role;
     const bw = D11.player(G.M.squads[I.bowlSide], I.bowler);
     $('#hOver').textContent = 'Over ' + (I.overs + 1) + ' • ' + bw.name + ' (' + ({ pace: 'pace', off: 'off spin', leg: 'leg spin' }[bw.bowlType] || bw.bowlType) + ', ' + (bw.bowlArm === 'L' ? 'left' : 'right') + '-arm)';
+    if (D11.GL && D11.GL.ok && D11.GL.setScreen) { const sq = G.M.squads[I.batSide]; D11.GL.setScreen([((sq && sq.team && sq.team.name) || 'BATTING').toUpperCase(), b.scoreLine().replace(/\s*\(.*$/, ''), 'OVERS ' + I.overs + '.' + Math.min(6, I.legalInOver) + '  •  ' + bw.name.toUpperCase()]); }
     const mins = Math.floor(b.clock / 60);
     $('#hClock').textContent = mins + ' min played';
     const balls = I.thisOver.filter(r => r.o.legal).length;

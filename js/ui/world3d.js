@@ -23,7 +23,8 @@
   const shade = (c, k) => (c[0] === '#' ? toHex(hex(c).map(x => x * k)) : c);
   const mixHex = (a, b, t) => toHex(hex(a).map((x, i) => x + (hex(b)[i] - x) * t));
 
-  const PITCH_COL = { flat: '#d3bd8c', green: '#b8b77a', damp: '#b9a377', dry: '#dcc390', cracked: '#d5b984', dusty: '#dfc59a' };
+  const PITCH_COL = { flat: '#b39d72', green: '#9c9a68', damp: '#9a8662', dry: '#bba274', cracked: '#b39969', dusty: '#bfa67c' };
+  const PITCH_KIND = { flat: 0, green: 1, damp: 2, dry: 3, cracked: 4, dusty: 5 };
   const SEATS = [['#2a3b55', '#3b4f6e'], ['#7a2e2e', '#94403c'], ['#24524f', '#2f6b66'], ['#5a4a1e', '#76612a'], ['#3d2d5e', '#53407a'], ['#1f4a2d', '#2b6440']];
   const FANS = ['#f1faee', '#ffb703', '#2b2d42', '#e63946', '#457b9d', '#adb5bd'];
   const SKIN = ['#8d5b3f', '#c58c63', '#6b4430', '#e0ac84', '#a86f4a'];
@@ -39,49 +40,48 @@
   // ---------------------------------------------------------------------------------------------
   // The ground: built once per venue and pair of kits
   // ---------------------------------------------------------------------------------------------
+  const rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   function buildGround(M, cols, night) {
-    const G = D11.GL;
+    const G = D11.GL, MAT = G.MAT, A = G.atlas;
     const v = M ? M.venue : { id: 'x', boundary: { straight: 70, square: 65 }, pitch: 'flat', capacity: 30000, lights: true };
-    const RX = v.boundary.square, RZ = v.boundary.straight;
+    const RX = v.boundary.square, RZ = v.boundary.straight, RM = (RX + RZ) / 2;
     const vi = Math.max(0, parseInt(String(v.id).replace(/\D/g, ''), 10) - 1 || 0) % SEATS.length;
     const around = (a, g, y) => [Math.cos(a) * RX * g, y || 0, ZC + Math.sin(a) * RZ * g];
-    const grass = night ? '#2a7a3a' : '#3f8f3a';
+    const mat = m => G.material(m);
     // the land beyond the stands
-    G.face([[-900, -0.05, -900], [900, -0.05, -900], [900, -0.05, 900], [-900, -0.05, 900]], night ? '#141a22' : '#6f7d63');
-    // mown grass in rings and wedges
-    const bands = [0, 0.18, 0.34, 0.5, 0.66, 0.82, 1, 1.075], N = 72;
-    for (let b = 0; b < bands.length - 1; b++) for (let i = 0; i < N; i++) {
+    mat(MAT.plain);
+    G.face([[-900, -0.05, -900], [900, -0.05, -900], [900, -0.05, 900], [-900, -0.05, 900]], night ? '#1a1f26' : '#5f6b55');
+    // the outfield: one surface; mowing stripes, patches and the lighter square come from the grass shader
+    mat(MAT.grass);
+    const N = 120, grass = '#5f7b45';
+    for (let i = 0; i < N; i++) {
       const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2;
-      const tone = (b % 2 ? 1.06 : 1) * (Math.floor(i / 3) % 2 ? 1.03 : 0.975) * (b === bands.length - 2 ? 0.88 : 1);
-      if (bands[b] === 0) G.face([around(a0, 0), around(a0, bands[1]), around(a1, bands[1])], shade(grass, tone));
-      else G.face([around(a0, bands[b]), around(a0, bands[b + 1]), around(a1, bands[b + 1]), around(a1, bands[b])], shade(grass, tone));
+      G.face([[0, 0, ZC], around(a0, 0.5), around(a1, 0.5)], grass);
+      G.face([around(a0, 0.5), around(a0, 1.075), around(a1, 1.075), around(a1, 0.5)], grass);
     }
     // the boundary rope: a padded roll
-    for (let i = 0; i < 120; i++) G.limb(around(i / 120 * Math.PI * 2, 1, 0.09), around((i + 1) / 120 * Math.PI * 2, 1, 0.09), 0.18, i % 6 < 3 ? '#ffffff' : (night ? '#d62828' : '#1d3557'), false);
-    // advertising cushions just inside the rope... and boards along the fence
-    const BOARDS = [cols.bat, cols.field, '#1750c4', '#e8a200', '#12652f', '#d81e28', '#0d8fa8'];
+    mat(MAT.cloth);
+    for (let i = 0; i < 160; i++) G.limb(around(i / 160 * Math.PI * 2, 1, 0.08), around((i + 1) / 160 * Math.PI * 2, 1, 0.08), 0.16, i % 8 < 4 ? '#f4f4f0' : (night ? '#c1121f' : '#1d3557'), false);
     // 30-yard circle: dashes along two semicircles joined by straight lines
+    mat(MAT.paint);
     const R = D11.SPEC.circleRadius, path = [];
     for (let i = 0; i <= 24; i++) { const a = Math.PI + i / 24 * Math.PI; path.push([Math.cos(a) * R, Math.sin(a) * R]); }
     for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI; path.push([Math.cos(a) * R, L + Math.sin(a) * R]); }
     path.push(path[0]);
     for (let i = 0; i + 1 < path.length; i++) {
-      const p = path[i], q = path[i + 1], d = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(d[0], d[1]) || 1, n = [-d[1] / l * 0.06, d[0] / l * 0.06];
+      const p = path[i], q = path[i + 1], d = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(d[0], d[1]) || 1, n = [-d[1] / l * 0.05, d[0] / l * 0.05];
       for (let s = 0; s < l; s += 2.4) {
-        const e = Math.min(l, s + 1.2), A = [p[0] + d[0] * s / l, p[1] + d[1] * s / l], B = [p[0] + d[0] * e / l, p[1] + d[1] * e / l];
-        G.face([[A[0] - n[0], 0.012, A[1] - n[1]], [B[0] - n[0], 0.012, B[1] - n[1]], [B[0] + n[0], 0.012, B[1] + n[1]], [A[0] + n[0], 0.012, A[1] + n[1]]], '#eef3ee');
+        const e = Math.min(l, s + 0.9), P = [p[0] + d[0] * s / l, p[1] + d[1] * s / l], B = [p[0] + d[0] * e / l, p[1] + d[1] * e / l];
+        G.face([[P[0] - n[0], 0.012, P[1] - n[1]], [B[0] - n[0], 0.012, B[1] - n[1]], [B[0] + n[0], 0.012, B[1] + n[1]], [P[0] + n[0], 0.012, P[1] + n[1]]], '#e8eee8');
       }
     }
-    // the square: a lighter, closely mown strip either side of the pitch
-    G.face([[-9, 0.006, -3], [9, 0.006, -3], [9, 0.006, L + 3], [-9, 0.006, L + 3]], shade(grass, 1.07));
-    // the pitch, worn ends and footmarks
+    // the pitch: one strip; grain, wear, footholes and cracks are drawn by the pitch shader
+    mat(MAT.pitch);
     const pc = PITCH_COL[v.pitch] || PITCH_COL.flat, pw = C.pitchHalfW;
     G.face([[-pw, 0.02, -1.8], [pw, 0.02, -1.8], [pw, 0.02, L + 1.8], [-pw, 0.02, L + 1.8]], pc);
-    for (const [z0, z1, k] of [[-1.6, 2.6, 0.9], [L - 2.6, L + 1.6, 0.9], [5, 9, 0.95], [L - 9, L - 5, 0.95]]) G.face([[-0.95, 0.024, z0], [0.95, 0.024, z0 + 0.2], [0.95, 0.024, z1], [-0.95, 0.024, z1 - 0.2]], shade(pc, k));
-    if (v.pitch === 'green') for (let z = 2; z < L - 2; z += 1.3) G.face([[-1.2, 0.025, z], [1.2, 0.025, z + 0.3], [1.2, 0.025, z + 0.7], [-1.2, 0.025, z + 0.4]], 'rgba(120,150,70,0.35)');
-    if (v.pitch === 'cracked') for (let k = 0; k < 18; k++) { const x = -1.2 + (k * 0.37) % 2.4, z = 3 + (k * 4.3) % (L - 6); G.face([[x, 0.026, z], [x + 0.5, 0.026, z + 0.05], [x + 0.5, 0.026, z + 0.075], [x, 0.026, z + 0.02]], '#8d7451'); }
-    // creases
-    const W = '#ffffff', y = 0.032, t = 0.025;
+    // creases, painted on
+    mat(MAT.paint);
+    const W = '#f7f7f2', y = 0.026, t = 0.025;
     const lineX = (x0, x1, z) => G.face([[x0, y, z - t], [x1, y, z - t], [x1, y, z + t], [x0, y, z + t]], W);
     const lineZ = (x, z0, z1) => G.face([[x - t, y, z0], [x + t, y, z0], [x + t, y, z1], [x - t, y, z1]], W);
     for (const end of [0, 1]) {
@@ -92,91 +92,156 @@
       if (end) for (const sx of [-0.89, 0.89]) lineZ(sx, zp - 0.6, zp);
     }
 
-    // stands: a slice of seating per wedge, with fans in the two teams' colours
-    const tall = 6 + Math.min(1, (v.capacity || 30000) / 45000) * 7;
+    // stands: concrete tiers with seat rows, a crowd in team colours, aisles and roofs
+    const cap = v.capacity || 30000;
+    const ROWS = Math.round(9 + Math.min(1, cap / 60000) * 9), twoTier = cap >= 40000;
+    const rise = 0.42, depth = 0.85, base = 1.4;
     const seat = SEATS[vi];
-    const fan = (n, k, i) => {
-      const h = (n * 7 + k * 13 + i * 5) % 10;
-      return h < 3 ? cols.bat : h < 6 ? cols.field : FANS[(n + k + i) % FANS.length];
-    };
-    const count = 44, step = Math.PI * 2 / count;
+    const count = 48, step = Math.PI * 2 / count;
     const pav = Math.PI / 2;            // the pavilion stands behind the striker's end
+    const tierGap = twoTier ? Math.floor(ROWS / 2) : -1;
+    const g0 = 1.1;                      // where the stands start (fraction of the boundary)
+    const rowR = k => g0 + (k * depth + (twoTier && k > tierGap ? 2.5 : 0)) / RM;
+    const rowY = k => base + k * rise + (twoTier && k > tierGap ? 3.2 : 0);
+    const topY = rowY(ROWS), backR = rowR(ROWS);
     for (let i = 0; i < count; i++) {
       const a0 = i * step, a1 = a0 + step, mid = a0 + step / 2;
-      const nearPav = Math.abs(Math.atan2(Math.sin(mid - pav), Math.cos(mid - pav))) < 0.2;
-      const nearScreen = Math.abs(Math.atan2(Math.sin(mid + pav), Math.cos(mid + pav))) < 0.1;
-      // boards along the fence
+      const nearPav = Math.abs(Math.atan2(Math.sin(mid - pav), Math.cos(mid - pav))) < 0.24;
+      const nearScreen = Math.abs(Math.atan2(Math.sin(mid + pav), Math.cos(mid + pav))) < 0.12;
+      // advertising boards along the fence: textured panels with fictional sponsors
       for (let k = 0; k < 3; k++) {
-        const b0 = a0 + step * (k + 0.03) / 3, b1 = a0 + step * (k + 0.97) / 3;
-        const col = BOARDS[(i * 3 + k) % BOARDS.length];
-        G.face([around(b0, 1.045, 0.05), around(b1, 1.045, 0.05), around(b1, 1.045, 0.95), around(b0, 1.045, 0.95)], col);
-        G.face([around(b0, 1.0445, 0.4), around(b1, 1.0445, 0.4), around(b1, 1.0445, 0.6), around(b0, 1.0445, 0.6)], '#f4f5f7');
+        const b0 = a0 + step * (k + 0.02) / 3, b1 = a0 + step * (k + 0.98) / 3;
+        G.quad([around(b1, 1.045, 0.02), around(b0, 1.045, 0.02), around(b0, 1.045, 0.92), around(b1, 1.045, 0.92)], A.board(i * 3 + k + vi * 5), '#ffffff', MAT.tex);
+        mat(MAT.plain);
+        G.face([around(b0, 1.049, 0), around(b1, 1.049, 0), around(b1, 1.049, 0.95), around(b0, 1.049, 0.95)], '#20242c');
       }
       if (nearPav || nearScreen) continue;
-      G.face([around(a0, 1.08), around(a1, 1.08), around(a1, 1.08, 0.8), around(a0, 1.08, 0.8)], '#263042');
-      const ROWS = 6;
+      // the wall in front of the stand
+      mat(MAT.paint);
+      G.face([around(a0, g0), around(a1, g0), around(a1, g0, base), around(a0, g0, base)], night ? '#2c3442' : '#3b4556');
+      const aisle = i % 4 === 0;
       for (let k = 0; k < ROWS; k++) {
-        const g0 = 1.08 + 0.2 * k / ROWS, g1 = 1.08 + 0.2 * (k + 1) / ROWS, y0 = 0.8 + (tall - 0.8) * k / ROWS, y1 = 0.8 + (tall - 0.8) * (k + 1) / ROWS;
-        G.face([around(a0, g0, y0), around(a1, g0, y0), around(a1, g0, y1), around(a0, g0, y1)], k === 3 ? '#2a9d9f' : '#555b66');
-        G.face([around(a0, g0, y1), around(a1, g0, y1), around(a1, g1, y1), around(a0, g1, y1)], seat[(i + k) % 2]);
-        for (let n = 0; n < 8; n++) {
-          if ((n * 5 + k * 3 + i) % 7 === 0) continue;                       // a few empty seats
-          const p = lerp(around(a0, (g0 + g1) / 2, y1), around(a1, (g0 + g1) / 2, y1), (n + 0.5) / 8);
-          G.box(p[0] - 0.21, p[0] + 0.21, p[1], p[1] + 0.52, p[2] - 0.21, p[2] + 0.21, fan(n, k, i));
-          G.box(p[0] - 0.14, p[0] + 0.14, p[1] + 0.54, p[1] + 0.84, p[2] - 0.14, p[2] + 0.14, SKIN[(n + k * 2 + i) % SKIN.length]);
+        const r0 = rowR(k), r1 = rowR(k + 1) - (twoTier && k === tierGap ? 2.5 / RM : 0), y0 = rowY(k), y1 = y0 + rise;
+        mat(MAT.paint);
+        G.face([around(a0, r0, y0), around(a1, r0, y0), around(a1, r0, y1), around(a0, r0, y1)], '#6b717b');                // riser
+        mat(MAT.plain);
+        G.face([around(a0, r0, y1), around(a1, r0, y1), around(a1, r1, y1), around(a0, r1, y1)], seat[(k + (i >> 1)) % 2]); // tread and seats
+        if (twoTier && k === tierGap) {
+          // the upper tier's fascia: a dark band with a strip of light
+          const fr = rowR(k + 1) - 0.02 / RM;
+          mat(MAT.paint);
+          G.face([around(a0, fr, y1), around(a1, fr, y1), around(a1, fr, rowY(k + 1)), around(a0, fr, rowY(k + 1))], '#1c2230');
+          mat(night ? MAT.lamp : MAT.paint);
+          G.face([around(a0, fr - 0.01 / RM, rowY(k + 1) - 0.5), around(a1, fr - 0.01 / RM, rowY(k + 1) - 0.5), around(a1, fr - 0.01 / RM, rowY(k + 1) - 0.35), around(a0, fr - 0.01 / RM, rowY(k + 1) - 0.35)], night ? '#6a6550' : '#d9dde2');
+          continue;
+        }
+        // spectators: strips of six people at a time, picked from the crowd sprites
+        const arc = step * RM * (r0 + r1) / 2, n = Math.max(1, Math.round(arc / 3.3));
+        for (let s = 0; s < n; s++) {
+          if (aisle && s === 0) continue;                                       // a stairway
+          const h = rnd(i * 31 + k, s);
+          if (h < 0.08 + (k > ROWS * 0.8 ? 0.15 : 0)) continue;                   // empty seats, more at the back
+          const s0 = a0 + step * s / n, s1 = a0 + step * (s + 1) / n, rr = (r0 + r1) / 2;
+          const start = Math.floor(rnd(k * 7 + s, i) * (A.CROWD_N - 6));
+          G.quad([around(s1, rr, y1 - 0.05), around(s0, rr, y1 - 0.05), around(s0, rr, y1 + 1.1), around(s1, rr, y1 + 1.1)], A.crowd(h < 0.55 ? 0 : 1, start, 6), '#ffffff', MAT.crowd);
+        }
+        if (aisle) {
+          mat(MAT.metal);
+          const s1 = a0 + step / n;
+          G.limb(around(s1, r0, y1 + 0.9), around(s1, r1, y1 + 0.9), 0.04, '#9aa3ad', false);
         }
       }
-      G.face([around(a0, 1.28, 0), around(a1, 1.28, 0), around(a1, 1.28, tall + 0.6), around(a0, 1.28, tall + 0.6)], '#3d4658');
-      if ((v.capacity || 0) >= 30000) {                                       // a roof over the bigger stands
-        G.limb(around(a0, 1.285, tall), around(a0, 1.285, tall + 3.2), 0.3, '#8d99ae', false);
-        G.face([around(a0, 1.17, tall + 2.4), around(a1, 1.17, tall + 2.4), around(a1, 1.33, tall + 3.4), around(a0, 1.33, tall + 3.4)], night ? '#5d6f88' : '#e8edf1');
+      // the back wall and a roof on the bigger grounds
+      mat(MAT.paint);
+      G.face([around(a0, backR, 0), around(a1, backR, 0), around(a1, backR, topY + 2), around(a0, backR, topY + 2)], night ? '#252c38' : '#4a5363');
+      if (cap >= 30000) {
+        const ry = topY + 6, front = g0 + (backR - g0) * 0.25;
+        mat(MAT.metal);
+        if (i % 2 === 0) {
+          G.limb(around(a0, backR, topY + 2), around(a0, backR, ry + 1.5), 0.5, '#aeb6c0', false);
+          G.limb(around(a0, backR, ry + 1.5), around(a0, front, ry), 0.32, '#aeb6c0', false);      // cantilever truss
+          G.limb(around(a0, backR, topY + 2), around(a0, (backR + front) / 2, ry + 0.8), 0.2, '#aeb6c0', false);
+        }
+        mat(MAT.plain);
+        G.face([around(a0, front, ry), around(a1, front, ry), around(a1, backR, ry + 1.5), around(a0, backR, ry + 1.5)], night ? '#4d5b70' : '#dfe5ea');
+        if (night) { mat(MAT.lamp); G.face([around(a0, front + 0.002, ry - 0.1), around(a1, front + 0.002, ry - 0.1), around(a1, front + 0.002, ry - 0.25), around(a0, front + 0.002, ry - 0.25)], '#5a5440'); }
       }
     }
     // sight screen behind the bowler (the far end from the pavilion)
     {
-      const p = around(-pav, 1.06), q = around(-pav, 1.03);
-      G.box(-9, 9, 0, 7.5, Math.min(p[2], q[2]), Math.max(p[2], q[2]), '#f1f3f5', '#d8dcdf');
-      for (const x of [-8, 8]) G.limb([x, 0, p[2] - 0.6], [x, 7.5, p[2] - 0.6], 0.25, '#8d99ae', false);
+      const p = around(-pav, 1.06);
+      mat(MAT.paint);
+      G.box(-9, 9, 0, 7.5, p[2] - 0.6, p[2], '#f3f4f2', '#d8dcdf');
+      mat(MAT.metal);
+      for (const x of [-8, 0, 8]) G.limb([x, 0, p[2] - 0.9], [x, 7.2, p[2] - 0.9], 0.2, '#8d99ae', false);
     }
     // the pavilion: red brick with balconies and two towers, behind the striker
     {
-      const z = ZC + RZ * 1.1, zb = z + 9;
-      G.box(-16, 16, 0, 11, z, zb, '#a4472f', '#6c7078');
+      const z = ZC + RZ * 1.12, zb = z + 10;
+      mat(MAT.plain);
+      G.box(-17, 17, 0, 12, z, zb, '#9b4430', '#6c7078');
       for (let level = 0; level < 3; level++) {
-        const yy = 2 + level * 3;
-        for (let x = -14; x <= 14; x += 2.3) G.box(x - 0.6, x + 0.6, yy, yy + 1.8, z - 0.1, z + 0.05, '#2b2f38');
-        G.box(-16.5, 16.5, yy - 0.5, yy - 0.15, z - 0.8, z, '#f1ede4');
+        const yy = 2.2 + level * 3.2;
+        mat(MAT.gloss);
+        for (let x = -15; x <= 15; x += 2.3) G.box(x - 0.7, x + 0.7, yy, yy + 2, z - 0.1, z + 0.05, '#1e2430');
+        mat(MAT.paint);
+        G.box(-17.5, 17.5, yy - 0.55, yy - 0.2, z - 1, z, '#f1ede4');
+        for (let x = -17; x <= 17; x += 1.2) G.limb([x, yy - 0.2, z - 0.95], [x, yy + 0.8, z - 0.95], 0.04, '#f1ede4', false);
+        // members on the balconies
+        for (let x = -16; x <= 16; x += 2.2) if (rnd(x, level) > 0.35) G.quad([[x + 1.1, yy - 0.2, z - 0.55], [x - 1.1, yy - 0.2, z - 0.55], [x - 1.1, yy + 0.95, z - 0.55], [x + 1.1, yy + 0.95, z - 0.55]], A.crowd(0, Math.floor(rnd(x, level + 9) * 40), 4), '#ffffff', MAT.crowd);
       }
-      G.face([[-15, 11, z - 0.6], [15, 11, z - 0.6], [15, 14, zb - 3], [-15, 14, zb - 3]], '#7d838c');
-      for (const x of [-15, 15]) {
-        G.box(x - 2.5, x + 2.5, 0, 14.5, z - 0.5, z + 4.5, '#b5523a', '#6c7078');
-        G.box(x - 1.6, x + 1.6, 14.5, 16.2, z + 0.4, z + 3.6, '#f1ede4', '#d8d4ca');
-        G.sphere([x, 16.2, z + 2], 1.6, '#8d939c', [1, 0.8, 1]);
-        G.limb([x, 17.2, z + 2], [x, 19.5, z + 2], 0.18, '#d8d4ca');
+      mat(MAT.plain);
+      G.face([[-16, 12, z - 0.8], [16, 12, z - 0.8], [16, 15, zb - 3], [-16, 15, zb - 3]], '#6f757e');
+      for (const x of [-16, 16]) {
+        G.box(x - 2.6, x + 2.6, 0, 15, z - 0.5, z + 4.5, '#ab4c35', '#6c7078');
+        mat(MAT.paint);
+        G.box(x - 1.7, x + 1.7, 15, 16.8, z + 0.4, z + 3.6, '#f1ede4', '#d8d4ca');
+        mat(MAT.metal);
+        G.sphere([x, 16.8, z + 2], 1.7, '#7f8a8f', [1, 0.8, 1]);
+        G.limb([x, 17.8, z + 2], [x, 20.3, z + 2], 0.16, '#d8d4ca');
+        mat(MAT.plain);
       }
-      // members in the balconies
-      for (let x = -13; x <= 13; x += 1.1) { const yy = 2 + ((x * 7 | 0) & 1) * 3; G.box(x - 0.18, x + 0.18, yy, yy + 0.5, z - 0.6, z - 0.3, FANS[(x * 3 | 0) & 3]); G.box(x - 0.12, x + 0.12, yy + 0.52, yy + 0.78, z - 0.55, z - 0.35, SKIN[(x * 5 | 0) % 5 & 3]); }
+      // dugouts either side of the pavilion gate
+      for (const x of [-11, 11]) {
+        const zz = ZC + RZ * 1.06;
+        mat(MAT.plain); G.box(x - 4, x + 4, 0, 2.2, zz, zz + 2.2, '#2b3240');
+        mat(MAT.gloss); G.face([[x - 4, 2.2, zz - 0.4], [x + 4, 2.2, zz - 0.4], [x + 4, 2.4, zz + 2.2], [x - 4, 2.4, zz + 2.2]], 'rgba(170,200,220,1)');
+      }
     }
-    // the scoreboard, above the sight screen
+    // the big screen above the sight screen: shows the live score
     {
-      const z = ZC - RZ * 1.16;
-      G.box(-12, 12, 6, 15, z - 1.2, z, '#1b2230');
-      G.face([[-11, 7, z + 0.02], [11, 7, z + 0.02], [11, 14, z + 0.02], [-11, 14, z + 0.02]], '#0b0f16', true);
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) if ((r * 3 + c) % 4) G.face([[-10 + c * 2.6, 8 + r * 2, z + 0.04], [-8.4 + c * 2.6, 8 + r * 2, z + 0.04], [-8.4 + c * 2.6, 9.3 + r * 2, z + 0.04], [-10 + c * 2.6, 9.3 + r * 2, z + 0.04]], r ? '#ffd166' : '#7bd389', true);
-      for (const x of [-10, 10]) G.limb([x, 0, z - 0.6], [x, 6, z - 0.6], 0.5, '#8d99ae', false);
+      const z = ZC - RZ * 1.18;
+      mat(MAT.plain);
+      G.box(-13, 13, 6.5, 16.5, z - 1.4, z, '#1b2230');
+      G.quad([[12, 7.2, z + 0.03], [-12, 7.2, z + 0.03], [-12, 15.8, z + 0.03], [12, 15.8, z + 0.03]], A.screen, '#ffffff', MAT.screen);
+      mat(MAT.metal);
+      for (const x of [-10, 10]) G.limb([x, 0, z - 0.7], [x, 6.5, z - 0.7], 0.6, '#8d99ae', false);
+      // broadcast camera platform on top
+      mat(MAT.plain); G.box(-2, 2, 16.5, 17, z - 1.4, z + 1.6, '#3a4252');
+      mat(MAT.gloss); G.box(-0.3, 0.3, 17, 17.6, z + 0.4, z + 1.4, '#14161b');
     }
     // floodlights
-    if (v.lights) for (const a of [0.7, 2.44, -0.7, -2.44]) {
-      const base = around(a, 1.42), top = [base[0], 38, base[2]];
-      G.limb(base, top, 0.9, '#c9ced6', false);
-      const toward = unit([-base[0], 0, ZC - base[2]]), side = [-toward[2], 0, toward[0]];
+    if (v.lights) for (const p of towers(M)) {
+      const top = p.top, base = [top[0], 0, top[2]];
+      mat(MAT.metal);
+      G.limb(base, [top[0], top[1] - 2, top[2]], 1.0, '#c9ced6', false);
+      const toward = unit([-top[0], 0, ZC - top[2]]), side = [-toward[2], 0, toward[0]];
       const at = (s, yy, f) => [top[0] + side[0] * s + toward[0] * (f || 0), yy, top[2] + side[2] * s + toward[2] * (f || 0)];
-      G.face([at(-3.2, 37), at(3.2, 37), at(3.2, 41), at(-3.2, 41)], '#5c677d');
+      mat(MAT.plain);
+      G.face([at(-3.4, top[1] - 1.5), at(3.4, top[1] - 1.5), at(3.4, top[1] + 3), at(-3.4, top[1] + 3)], '#4a5568');
+      mat(night ? MAT.lamp : MAT.gloss);
       for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) {
-        const s = -2.6 + c * 1.05, yy = 37.6 + r * 1.2;
-        G.face([at(s - 0.38, yy - 0.4, 0.15), at(s + 0.38, yy - 0.4, 0.15), at(s + 0.38, yy + 0.4, 0.15), at(s - 0.38, yy + 0.4, 0.15)], night ? '#fffbe0' : '#dfe3e6', night);
+        const s = -2.7 + c * 1.08, yy = top[1] - 0.9 + r * 1.3;
+        G.face([at(s - 0.42, yy - 0.45, 0.15), at(s + 0.42, yy - 0.45, 0.15), at(s + 0.42, yy + 0.45, 0.15), at(s - 0.42, yy + 0.45, 0.15)], night ? '#fff6dc' : '#d6dbe0');
       }
     }
+    mat(MAT.plain);
+  }
+  /** The four floodlight towers, as { top }. */
+  function towers(M) {
+    const v = M ? M.venue : { boundary: { straight: 70, square: 65 } };
+    const RX = v.boundary.square, RZ = v.boundary.straight;
+    return [0.7, 2.44, -0.7, -2.44].map(a => ({ top: [Math.cos(a) * RX * 1.5, 42, ZC + Math.sin(a) * RZ * 1.5] }));
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -192,9 +257,11 @@
   }
 
   /** Draw one person from tagged capsules. f: the way the body faces; face: the way the head looks. */
+  const SKINSET = new Set(SKIN.concat(['#8d5b3f', '#c58c63', '#6b4430']));
   function drawPerson(caps, f, opts) {
-    const G = D11.GL;
+    const G = D11.GL, MAT = G.MAT;
     opts = opts || {};
+    const was = G.material(MAT.cloth);
     const by = {};
     for (const c of caps) (by[c[4] || 'x'] = by[c[4] || 'x'] || []).push(c);
     const head = (by.head || by.helmet || [])[0];
@@ -211,13 +278,27 @@
       const neck = chest ? chest[1] : add(torso[1], [0, 0.18, 0]);
       const base = add(torso[0], [0, -0.07 * R, 0]);
       const paint = (c, s, h) => (h < 0.08 ? kit.dark : (h > 0.7 && h < 0.78) || Math.abs(c) > 0.9 ? kit.trim : (s > 0.55 && c > 0.25 && h > 0.6 && h < 0.7 ? kit.trim : kit.shirt));
+      G.material(MAT.cloth);
       G.loft(base, neck, side, [[0, 0.165 * R, 0.115 * R], [0.25, 0.15 * R, 0.105 * R], [0.62, 0.19 * R, 0.12 * R], [0.86, 0.2 * R, 0.11 * R], [1, 0.1 * R, 0.07 * R]], far ? kit.shirt : paint, far ? 8 : 14, f);
-      if (head) G.limb(neck, lerp(neck, head[0], 0.55), 0.09 * R, (by.helmet ? '#8d5b3f' : head[3]), false);
+      if (head) { G.material(MAT.skin); G.limb(neck, lerp(neck, head[0], 0.55), 0.09 * R, (by.helmet ? (opts.skin || '#8d5b3f') : head[3]), false); G.material(MAT.cloth); }
       if (!far) G.limb(add(neck, mul(side, -0.06 * R)), add(neck, mul(side, 0.06 * R)), 0.035 * R, kit.trim);     // collar
+      // shirt number on the back
+      if (!far && opts.number != null) {
+        const digits = String(opts.number).split('');
+        const back = mul(f, -0.128 * R), c0 = add(lerp(base, neck, 0.72), back);
+        const rr = unit([f[2], 0, -f[0]]), w = 0.085 * R, hgt = 0.13 * R;
+        digits.forEach((d, k) => {
+          const cx = add(c0, mul(rr, (k - (digits.length - 1) / 2) * w * 1.05));
+          const p0 = add(cx, add(mul(rr, -w / 2), [0, -hgt / 2, 0])), p1 = add(cx, add(mul(rr, w / 2), [0, -hgt / 2, 0]));
+          G.quad([p0, p1, add(p1, [0, hgt, 0]), add(p0, [0, hgt, 0])], G.atlas.digit(+d), kit.trim, MAT.tex);
+        });
+      }
     }
     if (shoulders) for (const p of [shoulders[0], shoulders[1]]) G.sphere(p, shoulders[2] * 0.95, shoulders[3], null, G.JOINT);
+    const MATS = { head: MAT.skin, hand: MAT.skin, helmet: MAT.gloss, flat: MAT.wood, runbat: MAT.wood, shoe: MAT.plain, pad: MAT.plain, grip: MAT.cloth };
     for (const c of caps) {
       const tag = c[4], a = c[0], b = c[1], r = c[2], col = c[3];
+      G.material(SKINSET.has(col) ? MAT.skin : (MATS[tag] != null ? MATS[tag] : MAT.cloth));
       switch (tag) {
         case 'torso': case 'chest': case 'shoulders': case 'grille': break;
         case 'arm': G.limb(a, b, r * 2.1, col); break;
@@ -238,17 +319,23 @@
         case 'hand': G.sphere(a, r, col, null, G.JOINT); break;
         case 'glove': G.sphere(a, r * 1.05, col, [1.15, 1, 1.15], G.JOINT); if (!far) G.limb(add(a, [0, -r * 0.4, 0]), add(a, [0, r * 0.4, 0]), r * 1.1, opts.gloveTrim || '#1d3557', false); break;
         case 'head': {
-          G.sphere(a, r, col);
-          if (!by.cap && !by.umpHat) G.dome(add(a, [0, r * 0.12, 0]), r * 1.04, HAIR, [0, 1, 0], 0.85);
-          if (!far) features(a, r, face, col);
+          G.sphere(a, r, col, [0.94, 1.06, 1], far ? G.COARSE : G.FINE);
+          G.material(MAT.hair);
+          if (!by.cap && !by.umpHat) G.dome(add(add(a, [0, r * 0.14, 0]), mul(face, -r * 0.06)), r * 1.03, opts.hair || HAIR, add([0, 1, 0], mul(face, -0.25)), 0.82, 1.15);
+          G.material(MAT.skin);
+          if (!far) features(a, r, face, col, opts.beard);
           break;
         }
         case 'helmet': {
+          G.material(MAT.skin);
           G.sphere(add(a, mul(face, r * 0.08)), r * 0.86, opts.skin || '#8d5b3f');
+          G.material(MAT.gloss);
           G.dome(add(a, [0, r * 0.05, 0]), r * 1.08, col, add([0, 1, 0], mul(face, -0.15)), 1.05);
           G.blade(add(add(a, mul(face, r * 0.95)), [0, r * 0.32, 0]), add(add(a, mul(face, r * 1.35)), [0, r * 0.24, 0]), r * 1.3, r * 0.08, col, [0, 1, 0]);
           if (!far) {
+            G.material(MAT.skin);
             features(add(a, mul(face, r * 0.04)), r * 0.86, face, opts.skin || '#8d5b3f');
+            G.material(MAT.metal);
             const fs = unit(cross([0, 1, 0], face));
             for (const yy of [0.12, -0.12, -0.38]) G.limb(add(add(a, mul(face, r * 1.02)), add(mul(fs, -r * 0.62), [0, r * yy, 0])), add(add(a, mul(face, r * 1.02)), add(mul(fs, r * 0.62), [0, r * yy, 0])), r * 0.07, '#b8c0cc', false);
             G.limb(add(a, add(mul(face, r * 1.02), [0, r * 0.12, 0])), add(a, add(mul(face, r * 1.02), [0, -r * 0.55, 0])), r * 0.07, '#b8c0cc', false);
@@ -277,14 +364,30 @@
         default: G.limb(a, b, r * 2, col);
       }
     }
-  }
-  function features(h, r, face, skin) {
-    const G = D11.GL, s = unit(cross([0, 1, 0], face));
-    for (const k of [-1, 1]) {
-      G.sphere(add(add(h, mul(face, r * 0.9)), add(mul(s, k * r * 0.36), [0, r * 0.12, 0])), r * 0.13, '#15171c', null, G.JOINT);
-      G.sphere(add(h, mul(s, k * r * 0.98)), r * 0.2, shade(skin, 0.92), [0.6, 1, 1], G.JOINT);
+    // soft contact shadows: one under each shoe and a wider one under the body
+    G.material(was);
+    if (!opts.noShadow) {
+      for (const c of (by.shoe || [])) {
+        const m = lerp(c[0], c[1], 0.5), hgt = Math.max(0, m[1] - 0.04);
+        if (hgt < 0.35) G.contact([m[0], 0.034, m[2]], 0.17, 0.12, 0.62 * (1 - hgt / 0.35), Math.atan2(c[1][2] - c[0][2], c[1][0] - c[0][0]));
+      }
+      if (opts.at) G.contact([opts.at[0], 0.033, opts.at[2]], 0.42, 0.42, 0.28);
     }
-    G.sphere(add(add(h, mul(face, r * 0.98)), [0, -r * 0.08, 0]), r * 0.14, shade(skin, 0.9), null, G.JOINT);
+  }
+  function features(h, r, face, skin, beard) {
+    const G = D11.GL, MAT = G.MAT, s = unit(cross([0, 1, 0], face)), up = [0, 1, 0];
+    const at = (fw, sd, uy) => add(h, add(mul(face, r * fw), add(mul(s, r * sd), mul(up, r * uy))));
+    for (const k of [-1, 1]) {
+      G.sphere(at(0.86, k * 0.34, 0.1), r * 0.12, '#f2efe8', null, G.TINY);                    // eye white
+      G.material(MAT.gloss);
+      G.sphere(at(0.95, k * 0.34, 0.1), r * 0.065, '#1a120d', null, G.TINY);                   // iris
+      G.material(MAT.skin);
+      G.limb(at(0.9, k * 0.18, 0.27), at(0.86, k * 0.5, 0.25), r * 0.07, shade(skin, 0.45), false, 6);   // brow
+      G.sphere(at(0, k * 0.97, 0), r * 0.2, shade(skin, 0.92), [0.55, 1, 0.8], G.JOINT);      // ear
+    }
+    G.limb(at(0.93, 0, 0.08), at(1.08, 0, -0.18), r * 0.16, shade(skin, 0.95), true, 8);      // nose
+    G.limb(at(0.92, -0.2, -0.42), at(0.92, 0.2, -0.42), r * 0.07, shade(skin, 0.7), false, 6); // mouth
+    if (beard) { G.material(MAT.hair); G.dome(at(0.3, 0, -0.35), r * 0.85, beard, mul(add(face, [0, -0.6, 0]), 1), 0.7, 0.9); G.material(MAT.skin); }
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -311,7 +414,7 @@
     // bowler
     const tb = b.nonStriker ? Math.min(t, -0.3) : t;
     const bw = HE.bowlerFig(b.D, tb);
-    out.push({ caps: recol(bw.caps, cols.field), f: bw.f || [0, 0, 1], opts: { skin: '#8d5b3f' }, at: bw.pos });
+    out.push({ caps: recol(bw.caps, cols.field), f: bw.f || [0, 0, 1], opts: { skin: '#8d5b3f', number: 19, beard: '#17110c' }, at: bw.pos });
     // striker
     const rS = this.runnerZ('S', t);
     if (!rS.running && rS.z === L - C.crease - 0.2 && !(b.res.runTiming && (b.res.runs || b.res.runout) && t > b.tContact + 0.5)) {
@@ -354,7 +457,8 @@
         : { legs: cols.field, shirt: cols.field, hat: 'cap', head: SKIN[(j * 3) % SKIN.length] };
       const fig = HE.figure(pose, p, f, 1.0, lk);
       const caps = fd.keeper ? fig.caps.map(c => (c[4] === 'shin' ? [c[0], c[1], c[2] * 1.05, c[3], 'pad'] : c[4] === 'cap' ? [c[0], c[1], c[2], shade(cols.field, 0.6), c[4]] : c)) : fig.caps.map(c => (c[4] === 'cap' ? [c[0], c[1], c[2], shade(cols.field, 0.6), c[4]] : c));
-      out.push({ caps, f, opts: { skin: '#c58c63', gloveTrim: shade(cols.field, 0.7) }, at: p });
+      const HAIRS = ['#20160f', '#120c08', '#3a2717', '#5b3b22', '#0d0d0d', '#6e5236'];
+      out.push({ caps, f, opts: { skin: lk.head && SKINSET.has(lk.head) ? lk.head : '#c58c63', gloveTrim: shade(cols.field, 0.7), number: fd.keeper ? null : [7, 18, 33, 10, 45, 23, 3, 64, 11, 27, 8][j % 11], hair: HAIRS[(j * 5) % HAIRS.length], beard: j % 3 === 1 ? HAIRS[(j * 5) % HAIRS.length] : null }, at: p });
     });
     // umpires (the one whose eyes we use is hidden)
     const ump = { legs: '#2b2b30', shirt: '#f2f2f2', hat: 'umpire' };
@@ -397,7 +501,8 @@
   // Stumps, ball and the frame
   // ---------------------------------------------------------------------------------------------
   function stumps3(z, broken, t, tBreak) {
-    const G = D11.GL, xs = [-C.stumpHalfW + C.stumpR, 0, C.stumpHalfW - C.stumpR];
+    const G = D11.GL; G.material(G.MAT.paint);
+    const xs = [-C.stumpHalfW + C.stumpR, 0, C.stumpHalfW - C.stumpR];
     const back = z > ZC ? 1 : -1;
     const s = broken ? smooth((t - tBreak) / 0.25) : 0;
     xs.forEach((x, i) => {
@@ -417,6 +522,8 @@
       G.limb([c[0] - dx, c[1] - dy, c[2]], [c[0] + dx, c[1] + dy, c[2]], 0.012, '#e8c766');
     };
     bail(xs[0], xs[1], 0); bail(xs[1], xs[2], 1);
+    G.material(G.MAT.plain);
+    if (!broken) G.contact([0, 0.034, z + (z > ZC ? 0.12 : -0.12)], 0.2, 0.3, 0.35);
   }
 
   GLWorld.prototype.breakTime = function (end) {
@@ -429,28 +536,16 @@
     return 0;
   };
 
-  function sky2d(w, g) {
-    const W = w.W, H = w.H, f = w.f, night = w._night;
-    const horizon = H / 2 + (f[1] / Math.hypot(f[0], f[2])) * w.F;
-    const fade = g.createLinearGradient(0, 0, 0, Math.max(horizon, 1));
-    if (night) { fade.addColorStop(0, '#050b18'); fade.addColorStop(1, '#1b2a48'); }
-    else if (w._dull) { fade.addColorStop(0, '#6f7c8c'); fade.addColorStop(1, '#c3ccd5'); }
-    else { fade.addColorStop(0, '#1d3f6e'); fade.addColorStop(1, '#a9d6f5'); }
-    g.fillStyle = fade; g.fillRect(0, 0, W, H);
-    // a few clouds that turn with the view
-    if (!night) {
-      const yaw = Math.atan2(f[0], f[2]);
-      g.fillStyle = w._dull ? 'rgba(235,238,242,.35)' : 'rgba(255,255,255,.55)';
-      for (let k = 0; k < 9; k++) {
-        const bear = k * 0.7 + 0.3, d = Math.atan2(Math.sin(bear - yaw), Math.cos(bear - yaw));
-        if (Math.abs(d) > 1.2) continue;
-        const x = W / 2 + Math.tan(d) * w.F, y = horizon - (18 + (k * 37) % 70) * (w.F / 600);
-        const s = (30 + (k * 23) % 40) * Math.min(2, w.F / 500);
-        for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(x + (j - 1.5) * s * 0.55, y + (j % 2) * s * 0.12, s * 0.5, s * 0.22, 0, 0, Math.PI * 2); g.fill(); }
-      }
+  /** Lighting for the conditions, in linear light (see D11.GL.render). */
+  function environment(M, night, dull) {
+    if (night) {
+      const T = towers(M).map(p => ({ d: unit(sub(p.top, [0, 0, ZC])), c: [0.5, 0.49, 0.46] }));
+      return { night: true, sun: T[0].d, sunCol: [1.25, 1.22, 1.14], extra: T.slice(1), skyCol: [0.05, 0.06, 0.085], gndCol: [0.045, 0.05, 0.04], fogCol: [0.02, 0.025, 0.04], fogK: 0.0016, cloud: 0, exposure: 0.8, sat: 1.02 };
     }
-    return horizon;
+    if (dull) return { night: false, sun: [0.3, 0.9, -0.3], sunCol: [0.75, 0.76, 0.8], skyCol: [0.85, 0.9, 1.0], gndCol: [0.3, 0.32, 0.28], fogCol: [0.62, 0.66, 0.7], fogK: 0.0025, cloud: 0.85, exposure: 0.8, sat: 0.95 };
+    return { night: false, sun: [0.46, 0.72, -0.52], sunCol: [2.7, 2.52, 2.25], skyCol: [0.26, 0.34, 0.52], gndCol: [0.14, 0.15, 0.1], fogCol: [0.5, 0.6, 0.75], fogK: 0.0012, cloud: 0.25, exposure: 0.38, sat: 1.0 };
   }
+  let atlasKey = '';
 
   GLWorld.prototype.render = function () {
     const G = D11.GL;
@@ -463,8 +558,8 @@
     const M = this.M, b = this.ball, t = this.time;
     const night = !!(M && M.venue.lights && M.weather && M.weather.light === 'floodlit');
     this._night = night; this._dull = !night && M && M.weather && M.weather.cloud > 60;
-    sky2d(this, g);
     const cols = this.colours || { bat: '#1d2b5c', field: '#7a1f2b' };
+    if (atlasKey !== cols.bat + cols.field || !G.hasAtlas()) { G.buildAtlas([cols.bat, cols.field, shade(cols.bat, 1.3), shade(cols.field, 1.3)]); atlasKey = cols.bat + cols.field; }
     const key = (M ? M.venue.id : 'none') + '|' + cols.bat + '|' + cols.field + '|' + night;
     const ground = G.scenery(key, () => buildGround(M, cols, night));
 
@@ -482,32 +577,44 @@
       for (const p of this.cast(t)) {
         const d = Math.hypot(p.at[0] - this.eye[0], p.at[2] - this.eye[2]);
         const opts = Object.assign({ far: d > 40 }, p.opts || {});
+        opts.at = p.at;
         drawPerson(p.caps, p.f, opts);
       }
       if (b.res.helmet) { G.dome([0.4, 0, L + 17], 0.14, '#20263a', [0.3, 1, 0], 1.1); }
       bp = this.ballPos(t);
       if (bp) {
-        const red = b.planned === 'tamper' ? '#b8261e' : '#c1121f';
-        G.sphere(bp, C.r, red);
-        G.sphere(bp, C.r * 1.04, '#f3efe6', [1, 0.14, 1], G.COARSE);
+        const red = b.planned === 'tamper' ? '#8f1a14' : '#a3121b';
+        G.material(G.MAT.gloss);
+        G.sphere(bp, C.r, red, null, G.FINE);
+        G.material(G.MAT.cloth);
+        G.sphere(bp, C.r * 1.03, '#efe6d2', [1, 0.12, 1], G.COARSE);
+        G.material(G.MAT.plain);
         if (t >= -0.05) {
-          const h = Math.max(0, bp[1]), a = 0.38 * Math.max(0.12, 1 - h / 5), rr = C.r * (1.2 + h * 0.08);
-          const ring = [];
-          for (let k = 0; k < 12; k++) ring.push([bp[0] + Math.cos(k / 12 * Math.PI * 2) * rr, 0.036, bp[2] + Math.sin(k / 12 * Math.PI * 2) * rr]);
-          G.face(ring, 'rgba(0,0,0,' + a.toFixed(3) + ')', true);
+          const h = Math.max(0, bp[1] - C.r), a = 0.7 * Math.max(0.08, 1 - h / 4), rr = C.r * (1.3 + h * 0.25);
+          G.contact([bp[0], 0.036, bp[2]], rr, rr, a);
         }
       }
     }
-    const light = night
-      ? { sun: [0.62, 0.66, 0.72], sky: [0.5, 0.56, 0.7], ground: [0.34, 0.36, 0.4], haze: '#16233d' }
-      : this._dull ? { sun: [0.36, 0.36, 0.38], sky: [0.74, 0.77, 0.82], ground: [0.44, 0.43, 0.4], haze: '#c3ccd5' }
-        : { sun: [0.66, 0.62, 0.55], sky: [0.62, 0.68, 0.76], ground: [0.42, 0.4, 0.36], haze: '#a9d6f5' };
+    const env = environment(M, night, this._dull);
+    const v = M ? M.venue : null;
+    env.field = [ZC, L / 2 + 3, v && v.boundary.straight > 72 ? 3.6 : 3.0, v && (String(v.id).length % 3 === 0) ? 1 : 0];
+    env.pitchKind = PITCH_KIND[v ? v.pitch : 'flat'] || 0;
+    env.pitchL = L;
+    env.time = (performance.now() / 1000) % 1000;
+    env.farCentre = [0, 0, ZC];
+    // the crowd stands for boundaries and wickets
+    let cheer = 0;
+    if (b && b.res && b.tContact != null) {
+      const big = (b.res.runs >= 4 && !b.res.runTiming) || b.res.catch || b.res.stumping || (b.res.runout && b.res.runout.out !== false) || b.contact === 'stumps' || this.showOut;
+      if (big) cheer = smooth((t - (b.tContact + 0.9)) / 0.6);
+    }
+    env.cheer = cheer;
     // centre the sun's shadow map on what we are looking at, near the middle
     const focus = this.camMode === 'eyes' || this.camMode.startsWith('tv:') ? (bp && b.hit && t > b.tContact + 0.3 ? [bp[0], 0, bp[2]] : [0, 0, ZC]) : [this.cam.t[0], 0, this.cam.t[2]];
     const q = Math.min(this.dpr, G.isLow() ? 1 : 1.75);
     const w = Math.max(2, Math.round(this.W * q)), h = Math.max(2, Math.round(this.H * q));
     this._buildMs = performance.now() - this._t0;
-    if (G.render([ground], { eye: this.eye, r: this.r, u: this.u, f: this.f, F: this.F, W: this.W, H: this.H }, light, focus, w, h)) G.blit(g, w, h, this.W, this.H);
+    if (G.render([ground], { eye: this.eye, r: this.r, u: this.u, f: this.f, F: this.F, W: this.W, H: this.H }, env, focus, w, h)) G.blit(g, w, h, this.W, this.H);
 
     // 2D on top: the ball is never lost when tiny, and the optional trail
     if (bp) {
