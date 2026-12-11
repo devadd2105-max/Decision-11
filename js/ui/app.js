@@ -1956,7 +1956,7 @@
 
   async function runIconic(s) {
     const rs = D11.HISTORIC_RULESETS[s.ruleset];
-    await modal(s.title, `<p class="muted">${esc(s.when)} • ${esc(s.match)}</p><p>${esc(s.setup)}</p><p class="law">Rules applied: ${esc(rs ? rs.name : s.ruleset)}</p>`, [{ id: 'go', label: 'Take charge', primary: true }]);
+    await modal(s.title, `<p class="muted">${esc(s.when)} • ${esc(s.match)}</p><p>${esc(s.setup)}</p>${s.who ? `<p class="muted small"><b>Who was involved:</b> ${esc(s.who)}</p>` : ''}<p class="law">Rules applied: ${esc(rs ? rs.name : s.ruleset)}</p>`, [{ id: 'go', label: 'Take charge', primary: true }]);
     const sc = { law: [0, 0], mgmt: [0, 0] };
     for (const st of s.steps) {
       const a = await modal(s.title, `<p>${esc(st.q)}</p>`, st.options.map((o, k) => ({ id: String(k), label: o })));

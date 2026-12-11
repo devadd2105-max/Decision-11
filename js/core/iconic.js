@@ -11,7 +11,8 @@
     {
       id: 'underarm-1981', title: 'The underarm ball', when: '1 February 1981 • MCG, Melbourne', match: 'Australia v New Zealand, Benson & Hedges World Series Cup, third final',
       ruleset: 'mcc-1980-bnh',
-      setup: 'New Zealand need six to tie off the last ball. The Australian captain tells his bowler to bowl underarm. The bowler tells you he will change his mode of delivery.',
+      who: 'Greg Chappell (Australia captain), Trevor Chappell (bowler), Brian McKechnie (New Zealand batter). Umpires: Don Weser and Peter Cronin.',
+      setup: 'New Zealand need six to tie off the last ball. Australia captain Greg Chappell tells his brother Trevor to bowl underarm. Trevor tells you he will change his mode of delivery. Brian McKechnie is on strike.',
       steps: [
         { q: 'The bowler says he will bowl the last ball underarm. What do you do?', type: 'mgmt',
           options: ['Refuse: underarm bowling is illegal', 'Inform the striker of the change of mode, then allow it', 'Allow it without telling anyone', 'Consult the match referee first'],
@@ -27,7 +28,8 @@
     {
       id: 'overthrow-2019', title: 'The deflected overthrow', when: '14 July 2019 • Lord’s, London', match: 'England v New Zealand, ICC Men’s Cricket World Cup final',
       ruleset: 'mcc-2017-cwc-2019',
-      setup: 'England need 9 from 3 balls. The striker hits to deep midwicket and the batters run two. The throw comes in as the striker dives for the second run, hits his bat and runs away to the boundary. At the instant of the throw, the batters had not yet crossed on the second run.',
+      who: 'Ben Stokes (striker), Adil Rashid (non-striker), Martin Guptill (fielder). Umpires: Kumar Dharmasena and Marais Erasmus.',
+      setup: 'England need 9 from 3 balls. Ben Stokes hits to deep midwicket and the batters run two. Martin Guptill’s throw comes in as Stokes dives for the second run, hits his bat and runs away to the boundary. At the instant of the throw, the batters had not yet crossed on the second run.',
       steps: [
         { q: 'How many runs should be awarded? (2017 Code, Law 19.8)', type: 'law',
           options: ['6: two runs plus the boundary 4', '5: the run completed, plus the 4 overthrows', '4: just the boundary', '2: the deflection was accidental, so dead ball'],
@@ -46,7 +48,8 @@
     {
       id: 'superover-2019', title: 'Tied again', when: '14 July 2019 • Lord’s, London', match: 'England v New Zealand, World Cup final Super Over',
       ruleset: 'mcc-2017-cwc-2019',
-      setup: 'The match is tied after 50 overs each, and the Super Over is tied too (15 each). The captains look to you.',
+      who: 'Eoin Morgan (England captain), Kane Williamson (New Zealand captain). Umpires: Kumar Dharmasena and Marais Erasmus.',
+      setup: 'The match is tied after 50 overs each, and the Super Over is tied too (15 each). Eoin Morgan and Kane Williamson look to you.',
       steps: [
         { q: 'Under the 2019 tournament playing conditions, how is the winner decided?', type: 'law',
           options: ['Another Super Over', 'The team that hit more boundaries in the match and the Super Over', 'Fewer wickets lost', 'The trophy is shared'],
@@ -62,7 +65,8 @@
     {
       id: 'ashwin-buttler-2019', title: 'Backing up', when: '25 March 2019 • Jaipur', match: 'Rajasthan Royals v Kings XI Punjab, IPL',
       ruleset: 'mcc-2017-ipl-2019',
-      setup: 'The bowler approaches the crease, pauses in his action and breaks the wicket at his end. The non-striker’s bat is out of his ground. The bowler had not reached the point where he would normally release the ball. The fielding side appeals.',
+      who: 'Ravichandran Ashwin (Kings XI Punjab captain and bowler), Jos Buttler (Rajasthan Royals non-striker).',
+      setup: 'Ravichandran Ashwin approaches the crease, pauses in his action and breaks the wicket at his end. Jos Buttler’s bat is out of his ground. The bowler had not reached the point where he would normally release the ball. The fielding side appeals.',
       steps: [
         { q: 'What is the correct procedure?', type: 'mgmt',
           options: ['Give not out: a warning is required first', 'Refer to the third umpire to check the timing and the batter’s ground', 'Call dead ball and rebowl', 'Ask the captain to withdraw the appeal'],
@@ -78,7 +82,8 @@
     {
       id: 'mathews-2023', title: 'The helmet strap', when: '6 November 2023 • Delhi', match: 'Bangladesh v Sri Lanka, ICC Men’s Cricket World Cup',
       ruleset: 'icc-cwc-2023',
-      setup: 'A wicket falls. The incoming batter reaches the crease, but his helmet strap breaks and he signals for a replacement. More than two minutes have passed since the dismissal. The fielding captain appeals and, when asked, does not withdraw it.',
+      who: 'Angelo Mathews (Sri Lanka batter), Shakib Al Hasan (Bangladesh captain).',
+      setup: 'A wicket falls. Angelo Mathews reaches the crease, but his helmet strap breaks and he signals for a replacement. More than two minutes have passed since the dismissal. Bangladesh captain Shakib Al Hasan appeals and, when asked, does not withdraw it.',
       steps: [
         { q: 'What is the time limit under these playing conditions?', type: 'law', options: ['3 minutes (Law 40)', '2 minutes (ICC playing conditions)', '90 seconds', 'No limit if equipment fails'], answer: 1, why: 'The ICC playing conditions shortened the Law’s three minutes to two.' },
         { q: 'Your decision?', type: 'law', options: ['Out, timed out', 'Not out: equipment failure is an excuse', 'Not out: he was on the field', 'Dead ball'], answer: 0, why: 'He was not ready to receive the ball within two minutes and there was an appeal that was not withdrawn. Out, timed out (Law 40). The bowler gets no credit.' },
@@ -91,11 +96,12 @@
     {
       id: 'rathi-jitesh-2025', title: 'Past the crease', when: '27 May 2025 • Lucknow', match: 'Lucknow Super Giants v Royal Challengers Bengaluru, IPL',
       ruleset: 'icc-ipl-2025',
-      setup: 'In the 17th over the bowler runs in, goes beyond the popping crease without releasing the ball, then turns and breaks the wicket. The non-striker is out of his ground. It goes to the third umpire.',
+      who: 'Digvesh Rathi (Lucknow bowler), Jitesh Sharma (Bengaluru stand-in captain, non-striker), Rishabh Pant (Lucknow captain).',
+      setup: 'In the 17th over Digvesh Rathi runs in, goes beyond the popping crease without releasing the ball, then turns and breaks the wicket. Jitesh Sharma is out of his ground. It goes to the third umpire.',
       steps: [
         { q: 'What test does Law 38.3 set for this run-out?', type: 'law', options: ['Whether the bowler’s back foot had landed', 'Whether it was before the instant the bowler would normally have been expected to release the ball', 'Whether the bowler had warned the batter', 'Whether the batter was trying to gain an advantage'], answer: 1, why: 'The non-striker is liable to be run out from the moment the ball comes into play until the instant the bowler would normally have been expected to release it.' },
         { q: 'The bowler had already gone past the point where he would have released. Decision?', type: 'law', options: ['Out, run out', 'Not out', 'No ball', 'Dead ball and warning'], answer: 1, why: 'Having gone past the point of expected release, the bowler can no longer run out the non-striker that way: not out. The TV umpire gave not out. Commentators, including Wisden, noted that the reason given on air (that the delivery stride was complete) was not quite the Law’s test.' },
-        { q: 'The fielding captain then says he withdraws the appeal. Is that allowed?', type: 'mgmt', options: ['No: decisions cannot change', 'Yes, with the umpire’s consent, before the batter leaves the field', 'Only the referee can allow it', 'Only after the over'], answer: 1, why: 'Law 31.8 allows the fielding captain to withdraw an appeal with the umpire’s consent. Here it made no difference to the outcome.' }
+        { q: 'Lucknow captain Rishabh Pant then says he withdraws the appeal. Is that allowed?', type: 'mgmt', options: ['No: decisions cannot change', 'Yes, with the umpire’s consent, before the batter leaves the field', 'Only the referee can allow it', 'Only after the over'], answer: 1, why: 'Law 31.8 allows the fielding captain to withdraw an appeal with the umpire’s consent. Here it made no difference to the outcome.' }
       ],
       variations: [
         { q: 'Variation: the bowler breaks the wicket in his delivery stride, before his arm comes over, and the batter is out of his ground.', options: ['Out, run out', 'Not out', 'No ball', 'Wide'], answer: 0, why: 'Before the instant of expected release, the non-striker is liable to be run out: out (Law 38.3).' }
@@ -104,7 +110,8 @@
     {
       id: 'lillee-bat-1979', title: 'The aluminium bat', when: '15 December 1979 • WACA, Perth', match: 'Australia v England, 1st Test',
       ruleset: 'aus-1979-perth',
-      setup: 'A tail-ender resumes his innings with a bat made of aluminium. After a few balls the fielding captain comes to you: every time the ball hits the bat it clangs, and he says the metal is marking the ball.',
+      who: 'Dennis Lillee (Australia batter), Mike Brearley (England captain), Greg Chappell (Australia captain). Umpires: Max O’Connell and Don Weser.',
+      setup: 'Dennis Lillee resumes his innings with a bat made of aluminium. After a few balls England captain Mike Brearley comes to you: every time the ball hits the bat it clangs, and he says the metal is marking the ball.',
       steps: [
         { q: 'The fielding captain complains that the bat is damaging the ball. What do you do?', type: 'mgmt',
           options: ['Nothing: the Laws only limit the size of a bat', 'Look at the ball and the bat with your colleague, and tell the batter to change the bat', 'Send for the match referee and stop play until he arrives', 'Change the ball and carry on with the metal bat'],
@@ -121,6 +128,7 @@
     {
       id: 'oval-2006', title: 'The changed ball', when: '20 August 2006 • The Oval, London', match: 'England v Pakistan, 4th Test',
       ruleset: 'mcc-2000-oval-2006',
+      who: 'Umpires Darrell Hair and Billy Doctrove; Inzamam-ul-Haq (Pakistan captain).',
       setup: 'On the fourth afternoon you and your colleague inspect the ball. You both judge that its condition has been changed unfairly, though nobody saw it being done.',
       steps: [
         { q: 'You are both satisfied the condition of the ball has been changed unfairly. What does the Law require?', type: 'law',
@@ -129,7 +137,7 @@
         { q: 'Who chooses the replacement ball?', type: 'mgmt',
           options: ['The fielding side', 'The batters, from a selection of balls of similar wear', 'The umpires alone', 'The match referee'],
           answer: 1, why: 'When the ball is changed for unfair interference, the batters choose the replacement from a selection of used balls.' },
-        { q: 'After tea the fielding side do not come out in protest. You go out, wait, then remove the bails. What has happened under the Laws?', type: 'law',
+        { q: 'After tea Inzamam-ul-Haq’s side do not come out in protest. You go out, wait, then remove the bails. What has happened under the Laws?', type: 'law',
           options: ['Nothing: you wait as long as it takes', 'The side refusing to play has forfeited the match', 'The match is a draw', 'The match referee replays the session'],
           answer: 1, why: 'Under Law 21.3 (2000 Code) a side that refuses to play loses the match. England were awarded the match: the first forfeited Test. The ICC later changed the result to a draw and then restored the original one.' }
       ],
@@ -140,7 +148,8 @@
     {
       id: 'bell-2011', title: 'Tea, or not?', when: '31 July 2011 • Trent Bridge, Nottingham', match: 'England v India, 2nd Test',
       ruleset: 'mcc-2000-tb-2011',
-      setup: 'Last ball before tea. The striker clips it to deep square leg; a fielder dives and stops it inside the rope. The batters run three. The non-striker thinks it went for four and walks out of his ground towards the pavilion. The ball is thrown in and the bails are removed. Appeal.',
+      who: 'Ian Bell (England non-striker), Eoin Morgan (striker), Praveen Kumar (fielder), MS Dhoni (India captain).',
+      setup: 'Last ball before tea. Eoin Morgan clips it to deep square leg; Praveen Kumar dives and stops it inside the rope. The batters run three. Ian Bell thinks it went for four and walks out of his ground towards the pavilion. The ball is thrown in and the bails are removed. Appeal.',
       steps: [
         { q: 'You had not called time. Was the ball dead when he left his ground?', type: 'law',
           options: ['Yes: everyone thought it was four', 'No: it was still in play until it was finally settled with the keeper or bowler', 'Yes: it was the last ball before tea', 'Only if the batter thought so'],
@@ -148,7 +157,7 @@
         { q: 'Your decision on the appeal?', type: 'law',
           options: ['Not out: he was not trying to run', 'Out, run out', 'Dead ball', 'Refer it to the match referee'],
           answer: 1, why: 'He was out of his ground when the wicket was broken with the ball in play: out, run out. The third umpire gave it.' },
-        { q: 'During tea the fielding captain asks to withdraw the appeal. What is needed?', type: 'mgmt',
+        { q: 'During tea India captain MS Dhoni asks to withdraw the appeal. What is needed?', type: 'mgmt',
           options: ['Nothing: decisions cannot change', 'The umpires’ consent', 'The batting captain’s consent', 'A vote of the players'],
           answer: 1, why: 'A fielding captain may withdraw an appeal with the umpires’ consent (Law 27.8 then; Law 31.8 now). The umpires agreed and the batter resumed his innings after tea.' }
       ],
