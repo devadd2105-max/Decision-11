@@ -72,6 +72,22 @@
     return { tier, avg, n: c.length };
   }
 
+  // Line icons (Lucide style, inline so there is no dependency)
+  const ICONS = {
+    ball: '<circle cx="12" cy="12" r="9"/><path d="M7 5.5c2 2 2 11 0 13M17 5.5c-2 2-2 11 0 13"/>',
+    ruler: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
+    hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+    play: '<path d="m6 3 14 9-14 9V3z"/>',
+    school: '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+    history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+    book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'
+  };
+  const icon = (n, size) => `<svg class="ico" width="${size || 18}" height="${size || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
   function home() {
     stopLoop();
     App.state = 'idle';
@@ -80,21 +96,23 @@
     main(`
       <section class="home">
         <div class="hero">
+          <div class="eyebrow">Cricket umpire simulator • T20 international</div>
           <h1>Decision <span>11</span></h1>
           <p class="tag">Stand in the middle. You are the umpire for a full T20: the toss, every ball, every appeal, every signal to the scorers, and the scorebook you sign at the end.</p>
           <div class="hero-btns">
             <button class="btn primary big" id="bNew">New match</button>
             ${saved ? '<button class="btn big" id="bResume">Resume match</button>' : ''}
           </div>
+          <div class="fixture"><div class="side-t"><div class="flagdot" style="background:linear-gradient(135deg,#007a4d 0 50%,#ffb81c 50% 100%)"></div><b>South Africa</b><span>Newlands</span></div><div class="vs">V</div><div class="side-t"><div class="flagdot" style="background:linear-gradient(135deg,#e8b400 0 50%,#1f6b3a 50% 100%)"></div><b>Australia</b><span>T20 • 20 overs</span></div></div>
           <p class="rep">${esc(rep.tier)}${rep.avg != null ? ' • reputation ' + rep.avg + ' over ' + rep.n + ' match' + (rep.n === 1 ? '' : 'es') : ' • no matches yet'}</p>
         </div>
         <div class="cards">
-          <button class="card" data-go="academy"><h3>Umpire Academy</h3><p>Drills for no balls, wides, LBW, run outs, boundary catches and field restrictions, plus a Laws exam.</p></button>
-          <button class="card" data-go="iconic"><h3>Iconic Incidents</h3><p>Famous moments judged under the rules of the day, then replayed under today’s Laws.</p></button>
-          <button class="card" data-go="laws"><h3>Laws lookup</h3><p>Search the Laws and the T20I playing conditions in plain words.</p></button>
-          <button class="card" data-go="career"><h3>Career</h3><p>Your matches, scores and panel.</p></button>
-          <button class="card" data-go="settings"><h3>Settings</h3><p>Difficulty, speed, audio, visual aids and commentary.</p></button>
-          ${App.dev ? '<button class="card dev" data-go="dev"><h3>Developer QA</h3><p>Run the test suite, force incidents, compare the scorebook with the engine.</p></button>' : ''}
+          <button class="card" data-go="academy"><span class="ki">${icon('school', 20)}</span><h3>Umpire Academy</h3><p>Drills for no balls, wides, LBW, run outs, boundary catches and field restrictions, plus a Laws exam.</p></button>
+          <button class="card" data-go="iconic"><span class="ki">${icon('history', 20)}</span><h3>Iconic Incidents</h3><p>Famous moments judged under the rules of the day, then replayed under today’s Laws.</p></button>
+          <button class="card" data-go="laws"><span class="ki">${icon('book', 20)}</span><h3>Laws lookup</h3><p>Search the Laws and the T20I playing conditions in plain words.</p></button>
+          <button class="card" data-go="career"><span class="ki">${icon('trophy', 20)}</span><h3>Career</h3><p>Your matches, scores and panel.</p></button>
+          <button class="card" data-go="settings"><span class="ki">${icon('sliders', 20)}</span><h3>Settings</h3><p>Difficulty, speed, audio, visual aids and commentary.</p></button>
+          ${App.dev ? '<button class="card dev" data-go="dev"><span class="ki">' + icon('wrench', 20) + '</span><h3>Developer QA</h3><p>Run the test suite, force incidents, compare the scorebook with the engine.</p></button>' : ''}
         </div>
         <p class="fine">Fictional teams and players. Rules: ${esc(D11.defaultRules().name)} (${esc(D11.defaultRules().edition)}) and the MCC Laws of Cricket, 2026 edition.</p>
       </section>`);
@@ -107,7 +125,8 @@
   // Setup
   // =============================================================================================
   function setup() {
-    const teams = D11.TEAMS.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+    const opt = t => `<option value="${t.id}">${esc(t.name)}</option>`;
+    const teams = `<optgroup label="International">${D11.TEAMS.filter(t => t.country).map(opt).join('')}</optgroup><optgroup label="League (fictional)">${D11.TEAMS.filter(t => !t.country).map(opt).join('')}</optgroup>`;
     const venues = D11.VENUES.map(v => `<option value="${v.id}">${esc(v.name)} (${esc(v.city)})</option>`).join('');
     main(`
       <section class="panel setup">
@@ -129,7 +148,7 @@
         <p class="note">Difficulty changes how hard it is to see and manage the match. It never changes the Laws.</p>
         <div class="row"><button class="btn" id="bBack">Back</button><button class="btn primary" id="bGo">Go to the ground</button></div>
       </section>`);
-    $('#sAway').value = D11.TEAMS[1].id;
+    $('#sHome').value = 'rsa'; $('#sAway').value = 'aus';
     $('#sDiff').value = App.settings.difficulty;
     $('#sMode').value = App.settings.mode;
     $('#bBack').onclick = home;
@@ -837,6 +856,7 @@
       if (!w || !document.body.contains(w.cv)) return;
       if (w.introT != null) { w.introT += dt; w.dirty = true; }
       if (w.walkOff) { w.walkOff.t += dt; w.dirty = true; if (w.walkOff.t > 40) w.walkOff = null; }
+      if (w.scene) { w.scene.t += dt; w.dirty = true; }
       if (App.state === 'playing') {
         w.time += dt * App.speed * (App.slow || 1) * flightPace(w.time);
         playSounds(w.time);
@@ -915,7 +935,7 @@
 
   function showAppeal(ball) {
     const a = ball.appeal;
-    const words = { lbw: 'HOWZAT! (LBW)', caught: a.behind ? 'HOWZAT! (caught behind)' : 'HOWZAT! (caught)', bowled: 'Bowled him!', stumped: 'HOWZAT! (stumping)', runout: 'HOWZAT! (run out)', obstruct: 'HOWZAT! (obstruction)', hitwicket: 'HOWZAT! (hit wicket)', nonStriker: 'HOWZAT! (non-striker run out)' };
+    const words = { lbw: 'HOWZAT! (LBW)', caught: a.behind ? 'HOWZAT! (caught behind)' : 'HOWZAT! (caught)', bowled: a.zing ? 'HOWZAT! (the bails lit up!)' : 'Bowled him!', stumped: 'HOWZAT! (stumping)', runout: 'HOWZAT! (run out)', obstruct: 'HOWZAT! (obstruction)', hitwicket: 'HOWZAT! (hit wicket)', nonStriker: 'HOWZAT! (non-striker run out)' };
     const bn = $('#banner'); bn.textContent = words[a.type] || 'HOWZAT!'; bn.classList.remove('hidden');
     if (App.settings.audio) crowd(0.5);
   }
@@ -1087,7 +1107,7 @@
         ${btn('over', 'Over', false, App.state !== 'between' || !B)}
         ${btn('next', 'Next ball ▶', false, App.state !== 'between')}
       </div>
-      <div class="cgroup confirm">${btn('confirm', 'Signal to scorers ✔', false, App.state !== 'deciding')}</div>
+      <div class="cgroup confirm">${btn('confirm', 'Signal to scorers', false, App.state !== 'deciding')}</div>
       ${App.state === 'deciding' && c.nb ? `<div class="nbwhy">No ball for: <select id="nbWhy">${(B ? ['frontFoot', 'backFoot', 'height', 'bouncer', 'bounces'] : ['field', 'keeper']).map(k => `<option value="${k}" ${c.nb === k ? 'selected' : ''}>${{ frontFoot: 'front foot', backFoot: 'back foot', height: 'full toss above waist', bouncer: 'second bouncer', bounces: 'bounced more than once', field: 'fielding restrictions', keeper: 'keeper in front of stumps' }[k]}</option>`).join('')}</select></div>` : ''}`;
     $$('#controls [data-c]').forEach(b => b.onclick = () => control(b.dataset.c));
     if ($('#nbWhy')) $('#nbWhy').onchange = e => { App.calls.nb = e.target.value; };
@@ -1180,7 +1200,11 @@
     const o = e.o;
     const words = (o.wicket ? 'OUT • ' : '') + (o.total ? o.total + ' run' + (o.total === 1 ? '' : 's') : 'no run') + (sig.length ? ' • ' + sig.join(', ') : '');
     if (!quick) {
-      $('#sig').textContent = sig.length ? sig.join(' → ') : 'No signal needed';
+      const mine = e.graded.filter(g => g.owner !== 'partner');
+      const wrong = mine.filter(g => !g.ok);
+      const verdict = o.wicket ? '<span class="state out">Out</span>' : (e.ball.appeal ? '<span class="state notout">Not out</span>' : '');
+      $('#sig').innerHTML = `<div class="lt-k">Ball ${e.ctx.over}.${e.ctx.legalInOver + (e.ball.illegal ? 0 : 1)} • Signal</div><div class="lt-main">${verdict} ${esc(sig.length ? sig.join(' · ') : 'No signal needed')}</div>` +
+        (mine.length ? `<div class="lt-grade ${wrong.length ? 'bad' : 'ok'}">${wrong.length ? esc(wrong.length + ' call' + (wrong.length === 1 ? '' : 's') + ' to review: ' + wrong.map(g => fmtCall(g.key, g.correct)).join(', ')) : 'All your calls correct'}</div>` : '');
       $('#sig').classList.remove('hidden');
       $('#banner').classList.add('hidden');
       $('#vHint').textContent = 'Between balls: turn to look around, open the kit or replays, then Next ball.';
@@ -1238,9 +1262,44 @@
     return String(v);
   }
 
+  /** A fielder's position name to the nearest fielder on this ball. */
+  function fielderNear(ball, where) {
+    const off = ball.off || 1, Lp = 20.12;
+    const spot = { cover: [off * 22, Lp - 9], midoff: [off * 13, 2], squareleg: [-off * 22, Lp], midon: [-off * 13, 2] }[where] || [off * 20, Lp - 8];
+    let j = 1, best = 1e9;
+    ball.field.forEach((f, k) => { if (f.keeper) return; const d = Math.hypot(f.x - spot[0], f.z - spot[1]); if (d < best) { best = d; j = k; } });
+    return j;
+  }
+
+  /** Play something out on the field and let the umpire's eyes go to it. */
+  function watchScene(kind, j, dur, caption, big) {
+    const w = App.world;
+    if (!w || !w.ball) return Promise.resolve();
+    w.head = null;
+    w.scene = { kind, j, t: 0, dur, big: !!big };
+    const cap = document.createElement('div');
+    cap.className = 'scenecap' + (big ? ' big' : '');
+    cap.innerHTML = caption;
+    (w.cv.parentElement || document.body).appendChild(cap);
+    return new Promise(res => {
+      const iv = setInterval(() => {
+        if (!w.scene || w.scene.t >= dur || !document.body.contains(w.cv)) { clearInterval(iv); w.scene = null; w._sceneBall = null; w.dirty = true; cap.remove(); res(); }
+      }, 80);
+    });
+  }
+
   async function postIncident(inc, e) {
     const G = App.G;
     if (inc.kind === 'tamper') {
+      if (inc.scene) {
+        const j = fielderNear(e.ball, inc.where);
+        await watchScene(inc.scene, j, inc.scene === 'mouth' ? 5.5 : 5, '<span class="dot"></span> Between balls: something catches your eye');
+        if (inc.bigScreen) {
+          await modal('The big screen', `<p>The crowd starts to boo: the host broadcaster is showing the same fielder on the big screen. The TV umpire comes on the radio: <i>“Are you watching this? He’s got something yellow and he’s put it down his trousers.”</i></p>`, [{ id: 'go', label: 'Watch the big screen', primary: true }]);
+          await watchScene('sandpaper', j, 5, '<span class="live">BIG SCREEN</span> Replay from the broadcast camera', true);
+          await modal('You call the fielder over', `<p>You ask him what is in his pocket. He pulls out a black cloth for his sunglasses and shows it to you.</p>`, [{ id: 'go', label: 'Continue', primary: true }]);
+        }
+      }
       const first = await modal('You notice something', `<p>${esc(inc.text)}</p>`, [{ id: 'none', label: 'Carry on (no action)' }, { id: 'inspect', label: 'Call for the ball', primary: true }]);
       if (first === 'none') { D11.judgeSituation(G, 'tamper', inc, ['none']); if (inc.illegal) msg('You let it go.', ''); return; }
       await inspectBall(inc);
@@ -1256,6 +1315,14 @@
     if (inc.kind === 'ballDamaged') { await inspectBall(inc); await situation('ballDamaged', inc, `<p>${esc(inc.text)}</p><p class="muted">Gauge ring: ${inc.outOfShape ? 'the ball will not pass through one way.' : 'passes through both ways.'}</p>`); return; }
     if (inc.kind === 'lostBall') { await lostBall(inc); return; }
     if (inc.kind === 'helmet') return; // handled by the dead-ball and penalty calls
+    if (inc.kind === 'fakeField') { await situation('fakeField', inc, `<p>${esc(inc.text)}</p><p class="muted">You saw it in the play. You can also watch it again on the big screen after you decide.</p>`); return; }
+    if (inc.kind === 'keeperGloves') { await situation('keeperGloves', inc, `<p>${esc(inc.text)}</p>`); return; }
+    if (inc.kind === 'suspectAction') {
+      await modal('The bowler’s action', `<p>${esc(inc.text)}</p><p class="muted">Watch the delivery again side on before you decide.</p>`, [{ id: 'go', label: 'Open the replay', primary: true }]);
+      await replayRoom(e.ball, { title: 'Bowling action', sub: 'Side on: watch the bowling arm in the delivery stride', tKey: -0.12, done: 'Back to the middle' });
+      await situation('suspectAction', inc, `<p>${inc.bent ? 'The arm looked bent at the elbow, then straight at release.' : 'The arm looked straight.'}</p>`);
+      return;
+    }
   }
 
   async function maybeTimedOut(e) {
@@ -1510,11 +1577,11 @@
     const bat = batFor(G, I.striker);
     const v = await modal('Umpire’s kit', `<p class="muted">What you carry on the field. Use it between deliveries.</p>
       <div class="kit">
-        <button class="kitem" data-k="ball"><span class="ki">●</span><b>Ball</b><small>Inspect the match ball, check its shape with the ring gauges</small></button>
-        <button class="kitem" data-k="bat"><span class="ki">▮</span><b>Bat gauge</b><small>Check ${esc(striker.name)}’s bat</small></button>
-        <button class="kitem" data-k="light"><span class="ki">☀</span><b>Light meter</b><small>Take a reading for the conditions</small></button>
-        <button class="kitem" data-k="counter"><span class="ki">⋯</span><b>Counter</b><small>The six pebbles in your pocket</small></button>
-        <button class="kitem" data-k="replay"${App.entry ? '' : ' disabled'}><span class="ki">▶</span><b>Big-screen replay</b><small>Watch the last ball from every angle</small></button>
+        <button class="kitem" data-k="ball"><span class="ki">${icon('ball')}</span><b>Ball</b><small>Inspect the match ball, check its shape with the ring gauges</small></button>
+        <button class="kitem" data-k="bat"><span class="ki">${icon('ruler')}</span><b>Bat gauge</b><small>Check ${esc(striker.name)}’s bat</small></button>
+        <button class="kitem" data-k="light"><span class="ki">${icon('sun')}</span><b>Light meter</b><small>Take a reading for the conditions</small></button>
+        <button class="kitem" data-k="counter"><span class="ki">${icon('hash')}</span><b>Counter</b><small>The six pebbles in your pocket</small></button>
+        <button class="kitem" data-k="replay"${App.entry ? '' : ' disabled'}><span class="ki">${icon('play')}</span><b>Big-screen replay</b><small>Watch the last ball from every angle</small></button>
       </div>`, [{ id: 'close', label: 'Close' }], { onOpen: w => $$('.kitem', w).forEach(b => b.onclick = () => closeTop(b.dataset.k)) });
     const k = typeof v === 'string' && v !== 'close' ? v : null;
     if (k === 'ball') return inspectBall();
@@ -1606,7 +1673,7 @@
     const G = App.G;
     const prompt = `One short line of cricket commentary (no more than 25 words). ${G.book.scoreLine()}. This ball: ${e.signals.join(', ') || 'no signal'}; ${e.o.total} runs${e.o.wicket ? '; wicket: ' + e.o.wicket.type : ''}.`;
     fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) })
-      .then(r => r.ok ? r.json() : null).then(j => { const t = j && (j.text || j.reply || j.output); if (t) msg('🎙 ' + esc(String(t).slice(0, 200)), 'com'); })
+      .then(r => r.ok ? r.json() : null).then(j => { const t = j && (j.text || j.reply || j.output); if (t) msg(esc(String(t).slice(0, 200)), 'com'); })
       .catch(() => { /* commentary is optional */ });
   }
 

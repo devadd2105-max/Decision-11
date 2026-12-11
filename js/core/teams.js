@@ -25,6 +25,53 @@
     { id: 'v6', name: 'Monsoon Bay Arena', city: 'Lantern Bay', capacity: 45000, boundary: { straight: 75, square: 69 }, pitch: 'dusty', lights: true }
   ];
 
+
+  // National sides: players get random names drawn from pools that suit the country (fictional players)
+  const N = (first, last) => ({ first: first.split(' '), last: last.split('|') });
+  const NAMES = {
+    aus: N('Jack Liam Riley Cooper Lachlan Mitchell Josh Brodie Hamish Callum Tom Nathan Sam Will Kurtis Jordan Ashton Bailey Dylan Harrison Angus Fletcher',
+      'Pearce|McKenzie|Doyle|Hendry|Carmody|Whitfield|Sutton|Bradshaw|O’Rourke|Henley|Kingston|Rafferty|Thornton|Mackay|Lockyer|Fairbairn|Tolhurst|Walsh|Brennan|Ellery|Gorman|Pattinson'),
+    rsa: N('Sipho Thabo Pieter Johan Wian Ruan Dewald Kyle Lwazi Bongani Mandla Andile Jacques Hendrik Ethan Wihan Tshepo Kabelo Morne Zaid Keagan Ryno',
+      'van der Berg|Botha|Nel|Mokoena|Dlamini|Khumalo|Ndlovu|Coetzee|Joubert|Venter|Naidoo|Fourie|Visser|Mahlangu|Swart|Kruger|Malan|Pillay|Jacobs|Mthembu|Olivier|du Toit'),
+    ind: N('Arjun Rohan Aditya Karthik Siddharth Varun Nikhil Pranav Harsh Akash Ishaan Yash Kunal Manish Vivek Abhinav Tejas Aniket Rajat Saurav Devansh',
+      'Iyer|Kulkarni|Sharma|Patil|Nair|Reddy|Menon|Deshpande|Chauhan|Rawat|Joshi|Bhat|Saxena|Pandey|Rao|Mishra|Thakur|Shetty|Gaikwad|Rajan|Bose|Mehra'),
+    eng: N('Oliver Harry George Charlie Alfie Freddie Archie Toby Joe Ben Sam James Will Tom Jamie Ollie Luke Matt Rory Henry Max',
+      'Hartley|Pryce|Ashby|Thorpe|Fletcher|Hargreaves|Whitaker|Barnes|Hollis|Pemberton|Fowler|Kendall|Tate|Dawson|Holloway|Rudd|Wetherall|Bramley|Ainsworth|Greenwood|Lister'),
+    nzl: N('Tane Nikau Mason Blake Finn Ryan Hamish Logan Kieran Corey Ari Jacob Matiu Wiremu Hunter Lachie Rawiri Toby Cam',
+      'Ngata|Tipene|Parata|Harland|Sinclair|Patterson|Rangi|Te Kani|Cunningham|Fraser|Gibbs|Moana|Ruawai|Hapeta|McLeod|Brownlie|Kerr|Paewai|Dunlop|Aitken'),
+    pak: N('Hamza Usman Bilal Zain Fahad Saad Haris Imad Faisal Talha Daniyal Arsalan Umair Junaid Waqas Ahsan Rizwan Shoaib Kamran Zeeshan',
+      'Qureshi|Malik|Butt|Abbasi|Chaudhry|Mirza|Siddiqui|Javed|Raza|Sheikh|Niazi|Ghauri|Hashmi|Awan|Bajwa|Dar|Khokhar|Gondal|Lodhi|Paracha'),
+    slk: N('Kavinda Dilan Tharindu Chamika Lahiru Nuwan Kasun Pathum Ravindu Sahan Isuru Malith Dinesh Asitha Chathura Janith Shehan Ramesh',
+      'Perera|Fernando|Wickramasinghe|Jayawardana|Bandara|Gunawardena|Dissanayake|Ranasinghe|Wijesinghe|Senanayake|Karunaratne|Silva|Rathnayake|Liyanage|Weerasinghe|Amarasekara|Hettiarachchi|Pathirana'),
+    wid: N('Kemar Andre Jermaine Akeem Romario Dwayne Kevon Odean Jamal Tevin Rashawn Keon Marlon Shimron Jahmar Kadeem Ramon Devon',
+      'Charles|Joseph|Thomas|Baptiste|Gordon|Phillip|Alleyne|Greaves|Mohammed|Hosein|Persaud|Beckles|Grant|Clarke|Walcott|Lewis|Simmons|Cornwall|Boyce|Ramsaran'),
+    ban: N('Tanvir Rafiq Shakil Mahmud Nasir Arif Sabbir Rakib Imtiaz Nayeem Sajid Rashed Fahim Mehedi Tahmid Rony Jaker Ariful',
+      'Hossain|Rahman|Islam|Chowdhury|Ahmed|Sarkar|Haque|Uddin|Miah|Talukder|Alam|Kabir|Molla|Bhuiyan|Sheikh|Karim|Babu|Siddique')
+  };
+  const NATIONS = [
+    { id: 'aus', name: 'Australia', short: 'AUS', colour: '#e8b400', alt: '#1f6b3a', home: 'n1', country: true },
+    { id: 'rsa', name: 'South Africa', short: 'RSA', colour: '#007a4d', alt: '#ffd54d', home: 'n2', country: true },
+    { id: 'ind', name: 'India', short: 'IND', colour: '#1f4fbf', alt: '#ff9f43', home: 'n3', country: true },
+    { id: 'eng', name: 'England', short: 'ENG', colour: '#1c3f94', alt: '#e63946', home: 'n4', country: true },
+    { id: 'nzl', name: 'New Zealand', short: 'NZ', colour: '#161616', alt: '#cfcfcf', home: 'n5', country: true },
+    { id: 'pak', name: 'Pakistan', short: 'PAK', colour: '#0b6e3c', alt: '#d5f5df', home: 'n6', country: true },
+    { id: 'slk', name: 'Sri Lanka', short: 'SL', colour: '#1b3c8c', alt: '#ffd23f', home: 'n7', country: true },
+    { id: 'wid', name: 'West Indies', short: 'WI', colour: '#7a1c34', alt: '#ffd166', home: 'n8', country: true },
+    { id: 'ban', name: 'Bangladesh', short: 'BAN', colour: '#006a4e', alt: '#ff5a5f', home: 'n9', country: true }
+  ];
+  NATIONS.forEach(t => { t.names = NAMES[t.id]; TEAMS.push(t); });
+  VENUES.push(
+    { id: 'n1', name: 'Melbourne Cricket Ground', city: 'Melbourne', capacity: 100000, boundary: { straight: 80, square: 74 }, pitch: 'flat', lights: true },
+    { id: 'n2', name: 'Newlands', city: 'Cape Town', capacity: 25000, boundary: { straight: 72, square: 66 }, pitch: 'green', lights: true },
+    { id: 'n3', name: 'Wankhede Stadium', city: 'Mumbai', capacity: 33000, boundary: { straight: 70, square: 64 }, pitch: 'flat', lights: true },
+    { id: 'n4', name: 'Lord’s', city: 'London', capacity: 31000, boundary: { straight: 72, square: 66 }, pitch: 'green', lights: true },
+    { id: 'n5', name: 'Eden Park', city: 'Auckland', capacity: 42000, boundary: { straight: 66, square: 61 }, pitch: 'flat', lights: true },
+    { id: 'n6', name: 'Gaddafi Stadium', city: 'Lahore', capacity: 27000, boundary: { straight: 73, square: 67 }, pitch: 'flat', lights: true },
+    { id: 'n7', name: 'R. Premadasa Stadium', city: 'Colombo', capacity: 35000, boundary: { straight: 74, square: 68 }, pitch: 'dusty', lights: true },
+    { id: 'n8', name: 'Kensington Oval', city: 'Bridgetown', capacity: 28000, boundary: { straight: 70, square: 65 }, pitch: 'flat', lights: true },
+    { id: 'n9', name: 'Shere Bangla National Stadium', city: 'Dhaka', capacity: 25000, boundary: { straight: 68, square: 63 }, pitch: 'dry', lights: true }
+  );
+
   const PITCH = {
     flat:    { label: 'Flat, hard and true', seam: 0.6, turn: 0.6, bounceVar: 0.3, pace: 1.0 },
     green:   { label: 'Green, some grass cover', seam: 1.6, turn: 0.4, bounceVar: 0.5, pace: 1.05 },
@@ -57,7 +104,8 @@
     const used = new Set();
     const name = () => {
       for (;;) {
-        const n = FIRST[Math.floor(r() * FIRST.length)] + ' ' + LAST[Math.floor(r() * LAST.length)];
+        const F = team.names ? team.names.first : FIRST, Ls = team.names ? team.names.last : LAST;
+        const n = F[Math.floor(r() * F.length)] + ' ' + Ls[Math.floor(r() * Ls.length)];
         if (!used.has(n)) { used.add(n); return n; }
       }
     };

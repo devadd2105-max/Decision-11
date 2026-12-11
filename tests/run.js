@@ -140,5 +140,32 @@ for (const q of D11.LAWS_EXAM) ok(q.a >= 0 && q.a < q.o.length && q.why && q.law
 // 10. Short matches (2 and 5 overs) do not hang and finish
 for (const overs of [2, 5]) { const G = play(77, { overs }); ok(!!G.book.result, 'short match finishes ' + overs); }
 
+
+// 11. National sides: names from the country's pool; real-case incidents
+{
+  const aus = D11.TEAMS.find(t => t.id === 'aus');
+  const sq = D11.makeSquad(aus, 9);
+  ok(sq.players.every(p => aus.names.first.includes(p.name.split(' ')[0])), 'Australian first names from the pool');
+  let planAusSa = 0, planOther = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const M = D11.newMatch({ seed, home: seed % 2 ? 'aus' : 'ind', away: seed % 2 ? 'rsa' : 'aus', overs: 20 });
+    for (const inn of [0, 1]) for (const k of D11.planInnings(M, inn).plan.values()) if (k === 'sandpaper') (seed % 2 ? planAusSa++ : planOther++);
+  }
+  ok(planAusSa > 10 && planOther === 0, 'sandpaper planned only for Aus v SA', planAusSa, planOther);
+  const seen = {}; let wrongSide = 0;
+  for (let seed = 1; seed <= 16; seed++) {
+    play(seed, { home: seed % 2 ? 'rsa' : 'ind', away: 'aus', each: (G, P) => {
+      for (const inc of P.ball.incidents) {
+        const k = inc.variant || inc.kind; seen[k] = (seen[k] || 0) + 1;
+        if (inc.variant === 'sandpaper' && !(G.M[G.book.cur().bowlSide].id === 'aus' && G.M[G.book.cur().batSide].id === 'rsa')) wrongSide++;
+      }
+      if (P.ball.res.zing) seen.zingRes = (seen.zingRes || 0) + 1;
+    } });
+  }
+  ok(seen.sandpaper > 0 && wrongSide === 0, 'sandpaper only when Australia field against South Africa', JSON.stringify(seen));
+  for (const k of ['zing', 'fakeField', 'suspectAction', 'mint']) ok(seen[k] > 0, 'real-case incident happens: ' + k, JSON.stringify(seen));
+  ok(D11.SITUATIONS.fakeField && D11.SITUATIONS.keeperGloves && D11.SITUATIONS.suspectAction, 'new situations exist');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -265,6 +265,14 @@
         e.target = lerp(e.target, [this.walkOff.at[0], 1.1, this.walkOff.at[2]], w);
         e.fov = e.fov + (0.55 - e.fov) * w;
       }
+      // something catches your eye between balls: the eyes go to the fielder
+      if (this.scene && this.ball && !this.head) {
+        const at = this.fielderPos(this.scene.j, this.time);
+        const w = smooth(this.scene.t / 0.9);
+        e.target = lerp(e.target, [at[0], 1.0, at[2]], w);
+        const d = Math.hypot(at[0] - e.eye[0], at[2] - e.eye[2]);
+        e.fov = e.fov + (Math.max(0.05, Math.min(0.5, (this.scene.big ? 1.8 : 3.4) / Math.max(1, d))) - e.fov) * w;
+      }
       // the user has turned their head: look that way from where you stand
       if (this.head) {
         const h = this.head, cp = Math.cos(h.pitch);
@@ -490,29 +498,39 @@
     const sc = Math.min(w / (2 * bnd.square + 10), h / (2 * bnd.straight + 10));
     // the striker's end at the bottom of the map, bowler at the top
     const X = x => w / 2 + x * sc, Y = z => h / 2 + (z - L / 2) * sc;
-    g.fillStyle = '#2f7d3c'; g.beginPath(); g.ellipse(w / 2, h / 2, bnd.square * sc, bnd.straight * sc, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+    g.save(); g.beginPath(); g.ellipse(w / 2, h / 2, bnd.square * sc, bnd.straight * sc, 0, 0, Math.PI * 2); g.fillStyle = '#1d4a31'; g.fill(); g.clip();
+    for (let k = -12; k < 12; k++) { if (k % 2) continue; g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(0, h / 2 + k * 9 * sc, w, 9 * sc); }
+    g.restore();
+    g.beginPath(); g.ellipse(w / 2, h / 2, bnd.square * sc, bnd.straight * sc, 0, 0, Math.PI * 2);
+    g.strokeStyle = 'rgba(241,240,233,.85)'; g.lineWidth = 1.5; g.stroke();
     const R = D11.SPEC.circleRadius;
-    g.setLineDash([4, 4]); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.2;
+    g.setLineDash([3, 4]); g.strokeStyle = 'rgba(241,240,233,.45)'; g.lineWidth = 1;
     g.beginPath(); g.arc(X(0), Y(0), R * sc, Math.PI, 0); g.lineTo(X(R), Y(L)); g.arc(X(0), Y(L), R * sc, 0, Math.PI); g.closePath(); g.stroke();
     g.setLineDash([]);
-    g.fillStyle = '#cdb98a'; g.fillRect(X(-1.5), Y(-1), 3 * sc, (L + 2) * sc);
+    g.fillStyle = '#b9a57a'; g.fillRect(X(-1.5), Y(-1), 3 * sc, (L + 2) * sc);
     if (!ball) return;
     const off = ball.off;
     // label the off and leg sides
-    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillStyle = 'rgba(168,180,191,.9)'; g.font = '600 10px "IBM Plex Mono", ui-monospace, monospace'; g.textAlign = 'center';
     g.fillText('OFF', X(off * bnd.square * 0.55), Y(L / 2) );
     g.fillText('LEG', X(-off * bnd.square * 0.55), Y(L / 2));
-    g.fillText('bowler', X(0), Y(-3.5)); g.fillText('striker', X(0), Y(L + 5));
+    g.fillText('BOWLER', X(0), Y(-3.5)); g.fillText('STRIKER', X(0), Y(L + 5));
     if (opts.assist) {
       // square line through the popping crease at the striker's end
       g.strokeStyle = 'rgba(255,220,120,.6)'; g.beginPath(); g.moveTo(X(-bnd.square), Y(L - C.crease)); g.lineTo(X(bnd.square), Y(L - C.crease)); g.stroke();
     }
+    const placed = [];
     ball.field.forEach((f, i) => {
-      g.fillStyle = f.keeper ? '#ffd166' : '#ff6b6b';
-      g.beginPath(); g.arc(X(f.x), Y(f.z), 5, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#111'; g.lineWidth = 1; g.stroke();
-      if (opts.labels) { g.fillStyle = '#fff'; g.font = '9px system-ui, sans-serif'; g.fillText(f.name.replace('Wicketkeeper', 'WK').replace(/ \(up\)/, ''), X(f.x), Y(f.z) - 8); }
+      g.fillStyle = f.keeper ? '#C6F36B' : '#F1F0E9';
+      g.beginPath(); g.arc(X(f.x), Y(f.z), 4.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(16,25,35,.9)'; g.lineWidth = 1.5; g.stroke();
+      if (opts.labels) {
+        // labels only where they do not collide with one already drawn
+        const tx = f.name.replace('Wicketkeeper', 'WK').replace(/ \(up\)/, ''), x = X(f.x), y = Y(f.z) - 8;
+        g.font = '500 9px Inter, system-ui, sans-serif';
+        const tw = g.measureText(tx).width;
+        if (placed.every(r => Math.abs(r[0] - x) > (r[2] + tw) / 2 + 2 || Math.abs(r[1] - y) > 10)) { placed.push([x, y, tw]); g.fillStyle = 'rgba(241,240,233,.85)'; g.fillText(tx, x, y); }
+      }
     });
     // the bowler
     g.fillStyle = '#9fd3ff'; g.beginPath(); g.arc(X(0.4), Y(-0.5), 4, 0, Math.PI * 2); g.fill();

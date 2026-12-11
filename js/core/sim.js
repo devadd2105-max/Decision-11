@@ -162,6 +162,22 @@
     if (r() < 0.5) put('injury', 0.2, 0.9);
     if (inn === 0 && M.weather.rainRisk) put('rain', 0.3, 0.7);
     if (inn === 1) put('timedOutRisk', 0.15, 0.85);
+    // incidents from real matches, drawn from a separate stream so they come and go at random
+    const r2 = HE.rng(hash(M.seed, 'plan-real', inn));
+    const put2 = (kind, lo, hi) => {
+      for (let k = 0; k < 40; k++) {
+        const i = Math.floor(lo * total + r2() * (hi - lo) * total);
+        if (!plan.has(i)) { plan.set(i, kind); return; }
+      }
+    };
+    const ids = [M.home && M.home.id, M.away && M.away.id];
+    // Cape Town 2018: only Australia, only against South Africa (fires only while Australia are fielding)
+    if (ids.includes('aus') && ids.includes('rsa') && r2() < 0.8) put2('sandpaper', 0.3, 0.85);
+    if (r2() < 0.3) put2('mint', 0.15, 0.9);
+    if (r2() < 0.5) { put2('zing', 0.05, 0.9); put2('zing', 0.05, 0.9); }
+    if (r2() < 0.35) put2('fakeField', 0.15, 0.95);
+    if (r2() < 0.25) put2('keeperGloves', 0.15, 0.95);
+    if (r2() < 0.25) put2('suspectAction', 0.05, 0.9);
     const stopClockOvers = new Set();
     const nStop = Math.min(overs - 1, 1 + Math.floor(r() * 3));
     while (stopClockOvers.size < nStop) stopClockOvers.add(1 + Math.floor(r() * (overs - 1)));
@@ -364,6 +380,7 @@
     if (planned === 'caughtBehind') contact = r() < 0.7 ? 'edge' : 'nearMiss';
     if (planned === 'legbyeNoShot') { contact = 'pad'; shotPlayed = false; evade = false; }
     if (planned === 'stumping' && spin) contact = 'none';
+    if (planned === 'zing' && hitsStumps) contact = 'stumps';
     if (planned === 'helmet') contact = 'none';
     if (planned === 'runout' || planned === 'shortRun' || planned === 'obstruct' || planned === 'boundaryCatch' || planned === 'lostBall' || planned === 'bumpCatch') contact = 'bat';
     if (contact === 'none' && !wide && !overHead && !evade) shotPlayed = r() < 0.8;
@@ -424,6 +441,12 @@
         }
         ball.tEnd = D.impact.t + 1.6;
       }
+    } else if (contact === 'stumps' && planned === 'zing') {
+      // 2019 World Cup: the ball hits the stumps, the LED bails flash, but neither bail comes off
+      out.zing = { law: '29.1', speedKph: Math.round(110 + r() * 35) };
+      out.kind = 'dot';
+      ball.appeal = { type: 'bowled', by: 'bowler', zing: true };
+      ball.incidents.push({ kind: 'zing', law: '29.1', text: 'The ball clips the stumps and the bails light up, but they stay in their grooves.' });
     } else if (contact === 'stumps') {
       out.wicket = { type: 'bowled', batter: st.id, law: '32', obvious: true };
       out.kind = 'bowled';
@@ -499,7 +522,27 @@
     ball.illegal = ball.nbTruth.length > 0 || !!ball.wideTruth;
 
     // planned incidents that are not about where the ball went
-    if (planned === 'tamper' || planned === 'saliva') ball.incidents.push(makeTamper(M, ctx, r, planned));
+    if (planned === 'tamper' || planned === 'saliva' || planned === 'mint') ball.incidents.push(makeTamper(M, ctx, r, planned));
+    if (planned === 'sandpaper' && M[ctx.fieldSide].id === 'aus' && M[ctx.batSide].id === 'rsa') ball.incidents.push(makeTamper(M, ctx, r, 'sandpaper'));
+    if (planned === 'fakeField' && ball.intercept && ball.hit && !ball.res.catch && !(ball.res.runs >= 4 && !ball.res.runTiming)) {
+      const it = ball.intercept;
+      let j = -1, best = 1e9;
+      ball.field.forEach((f, k) => { if (k === it.j || f.keeper) return; const d = Math.hypot(f.x - it.p[0], f.z - it.p[2]); if (d < best) { best = d; j = k; } });
+      if (j >= 0 && best < 40) {
+        const deliberate = r() < 0.75;
+        ball.fake = { j, deliberate, t: ball.tContact + it.t * 0.8 };
+        ball.incidents.push({ kind: 'fakeField', law: '41.5', post: true, deliberate, j, text: deliberate ? 'As the ball goes past him, a second fielder dives, gets up and pretends to throw to the striker’s end. The batters check their run.' : 'A second fielder dives at the ball, misses it and gets up shaping to throw out of habit, without looking at the batters.' });
+      }
+    }
+    if (planned === 'keeperGloves' && ball.intercept && ball.hit && !ball.field[ball.intercept.j].keeper && !ball.res.catch) {
+      ball.gloves = { j: ball.intercept.j };
+      ball.incidents.push({ kind: 'keeperGloves', law: '28.1', post: true, j: ball.intercept.j, text: 'The fielder who stops the ball is wearing the wicket-keeper’s spare gloves: he was carrying them out to the keeper.' });
+    }
+    if (planned === 'suspectAction') {
+      const bent = r() < 0.7;
+      ball.suspect = { bent, deg: bent ? 22 + Math.floor(r() * 12) : 6 + Math.floor(r() * 6) };
+      ball.incidents.push({ kind: 'suspectAction', law: 'ICC illegal bowling action regulations', post: true, bent, text: bent ? 'From side on, the bowler’s arm looked bent at the elbow in the delivery stride and then snapped straight as he let go.' : 'The batters mutter about the bowler’s action. From where you stand the arm looked straight through the delivery.' });
+    }
     if (planned === 'protected') ball.incidents.push({ kind: 'protected', law: '41.14', text: 'In the follow-through the bowler ran down the middle of the pitch, inside the protected area.', footmarks: 2 + Math.floor(r() * 3) });
     if (planned === 'batterSlow') ball.incidents.push({ kind: 'batterSlow', law: '41.10', pre: true, seconds: 28 + Math.floor(r() * 25), text: 'The striker walks away towards square leg to adjust gloves and is not ready to face as the bowler reaches the top of the mark.' });
     if (planned === 'dissent') ball.incidents.push({ kind: 'dissent', law: '42', post: true, severity: r() < 0.6 ? 'minor' : 'serious', text: '' });
@@ -523,12 +566,14 @@
 
   /** Ball tampering or saliva scenario, with a ground truth and ball-condition evidence. */
   function makeTamper(M, ctx, r, kind) {
-    if (kind === 'saliva') return { kind: 'tamper', variant: 'saliva', illegal: true, law: '41.3', text: 'Between balls, the mid-off fielder licks his fingers and then rubs them on the shiny side of the ball.', ballChange: 'slight extra shine on one side' };
+    if (kind === 'sandpaper') return { kind: 'tamper', variant: 'sandpaper', illegal: true, law: '41.3', scene: 'sandpaper', where: 'cover', text: 'A fielder at cover has the ball in both hands, low in front of his body, and is rubbing one side of it with something small and yellow. He then pushes the yellow object down the front of his trousers.', ballChange: 'fresh scratches across the rough side, in neat parallel lines', bigScreen: true };
+    if (kind === 'mint') return { kind: 'tamper', variant: 'mint', illegal: true, law: '41.3', scene: 'mouth', where: 'midoff', text: 'Mid-off is chewing a sweet. He puts his fingers in his mouth, then rubs the sticky saliva into the shiny side of the ball.', ballChange: 'a sugary, tacky shine on one side' };
+    if (kind === 'saliva') return { kind: 'tamper', variant: 'saliva', illegal: true, law: '41.3', scene: 'mouth', where: 'midoff', text: 'Between balls, the mid-off fielder licks his fingers and then rubs them on the shiny side of the ball.', ballChange: 'slight extra shine on one side' };
     const v = pick(r, ['sweat', 'polish', 'nail', 'substance', 'ground', 'sweat']);
     const T = {
-      sweat: { illegal: false, text: 'A fielder at cover wipes his forehead and polishes the ball hard on his trousers.', ballChange: 'one side shinier: normal polishing' },
+      sweat: { illegal: false, scene: 'rub', where: 'cover', text: 'A fielder at cover wipes his forehead and polishes the ball hard on his trousers.', ballChange: 'one side shinier: normal polishing' },
       polish: { illegal: false, text: 'The bowler dries the ball on the towel tucked in his waistband, then polishes it on his shirt.', ballChange: 'dry, no new marks' },
-      nail: { illegal: true, text: 'At the end of the over, the square leg fielder has the ball close to his body and seems to work at the seam with his thumb.', ballChange: 'seam lifted on one side, fresh scratch marks on the rough side' },
+      nail: { illegal: true, scene: 'thumb', where: 'squareleg', text: 'At the end of the over, the square leg fielder has the ball close to his body and seems to work at the seam with his thumb.', ballChange: 'seam lifted on one side, fresh scratch marks on the rough side' },
       substance: { illegal: true, text: 'The bowler reaches into his trouser pocket at the top of his mark, then rubs one side of the ball.', ballChange: 'tacky residue and unusual gloss on one side' },
       ground: { illegal: true, text: 'A fielder throws the ball in on the bounce onto the hard pitch square, deliberately, three times in an over.', ballChange: 'new scuffs on the rough side, beyond normal wear' }
     }[v];

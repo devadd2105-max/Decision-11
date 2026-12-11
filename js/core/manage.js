@@ -25,7 +25,10 @@
     suspend: 'Suspend play: players off, covers on',
     informCaptain: 'Tell the captain: one fewer fielder outside the circle',
     timedOut: 'Out, timed out',
-    notOut: 'Not out'
+    notOut: 'Not out',
+    deadBall: 'Dead ball: the delivery does not count; the batters choose who faces',
+    noBallThrow: 'Call and signal no ball for throwing',
+    reportAction: 'Report a suspected illegal action to the match referee after the match'
   };
   D11.MANAGE_OPTIONS = O;
 
@@ -50,7 +53,7 @@
     why: (G, inc) => inc.illegal
       ? (inc.variant === 'saliva'
         ? 'Saliva may not be used on the ball. First instance in an innings: a warning to the captain. After that, 5 penalty runs to the batting side and a report. Since 2025 the ball is changed only if its condition has changed.'
-        : 'Unfair change to the condition of the ball (' + inc.ballChange + '). The umpires change the ball (the batters choose from a selection of used balls), award 5 penalty runs to the batting side, tell both captains and report the incident.')
+        : (inc.variant === 'sandpaper' ? 'This is the Cape Town 2018 case. On the day the umpires spoke to the fielder but did not change the ball or award penalty runs, and were criticised for it. ' : inc.variant === 'mint' ? 'Like Hobart 2016: a sweet in the mouth makes the saliva an artificial substance. ' : '') + 'Unfair change to the condition of the ball (' + inc.ballChange + '). The umpires change the ball (the batters choose from a selection of used balls), award 5 penalty runs to the batting side, tell both captains and report the incident.')
       : 'Polishing the ball on clothing and drying it on a towel is allowed (Law 41.3.2). The ball showed ' + inc.ballChange + '. No action is needed: accusing the side would be wrong.',
     effects: (G, chosen, inc) => {
       const b = G.book;
@@ -58,6 +61,50 @@
       if (chosen.includes('penaltyBat')) b.penalty('bat', 5, inc.variant === 'saliva' ? 'saliva on the ball' : 'changing the condition of the ball');
       if (chosen.includes('change')) { G.ballCondition = Object.assign({}, G.ballCondition, { tampered: false, gloss: 0, seamLifted: false, id: 'R' + (b.timeline.length) }); b.note('ball', 'Ball changed (unfair-play replacement).'); }
       if (chosen.includes('report')) b.note('report', 'Report to the match referee: ball tampering.');
+    }
+  };
+
+  S.fakeField = {
+    title: 'Fake fielding?',
+    options: ['none', 'deadBall', 'penaltyBat', 'report'],
+    multi: true,
+    correct: (G, inc) => inc.deliberate ? ['deadBall', 'penaltyBat'] : ['none'],
+    law: () => 'Law 41.5 (deliberate attempt to distract, deceive or obstruct a batter)',
+    why: (G, inc) => inc.deliberate
+      ? 'A fielder wilfully pretended to field and throw the ball to deceive the batters. Either umpire calls dead ball, the delivery does not count, 5 penalty runs go to the batting side and the batters choose who faces the next ball. In 2017 Marnus Labuschagne was the first player penalised under this law; in 2022 the umpires missed Virat Kohli’s fake throw against Bangladesh in Adelaide.'
+      : 'A genuine attempt to field the ball, then a reflex movement with no attempt to deceive. The law only applies to wilful deception, so play on.',
+    effects: (G, chosen) => {
+      if (chosen.includes('deadBall')) G.book.note('deadBall', 'Dead ball called for fake fielding: the delivery does not count.');
+      if (chosen.includes('penaltyBat')) G.book.penalty('bat', 5, 'fake fielding (Law 41.5)');
+      if (chosen.includes('report')) G.book.note('report', 'Report to the match referee: fake fielding.');
+    }
+  };
+
+  S.keeperGloves = {
+    title: 'Fielder wearing gloves',
+    options: ['none', 'warn', 'penaltyBat', 'report'],
+    multi: true,
+    correct: () => ['penaltyBat'],
+    law: () => 'Law 28.1 and 28.2 (fielder wearing gloves)',
+    why: () => 'Only the wicket-keeper may wear gloves. A fielder who fields the ball while wearing them has fielded it illegally: the ball is dead and 5 penalty runs go to the batting side, plus any runs completed. In Multan in 2022 Babar Azam picked up the ball while wearing Mohammad Rizwan’s keeping gloves and the umpires awarded the West Indies 5 penalty runs.',
+    effects: (G, chosen) => {
+      if (chosen.includes('penaltyBat')) G.book.penalty('bat', 5, 'fielder wearing gloves (Law 28.2)');
+      if (chosen.includes('report')) G.book.note('report', 'Report to the match referee: fielder with gloves.');
+    }
+  };
+
+  S.suspectAction = {
+    title: 'Bowling action',
+    options: ['none', 'noBallThrow', 'reportAction'],
+    multi: false,
+    correct: (G, inc) => inc.bent ? ['reportAction'] : ['none'],
+    law: () => 'Law 21.2; ICC Illegal Bowling Action Regulations',
+    why: (G, inc) => inc.bent
+      ? 'In international cricket the umpires do not no-ball a suspect action on the field. They report it to the match referee after the match and the bowler is tested in a laboratory (15 degrees of elbow extension allowed). Darrell Hair’s no-balling of Muttiah Muralitharan at the MCG in 1995 is why the process changed.'
+      : 'The arm looked straight from where you stand and there is no real evidence. Complaints from the batters are not a reason to report a bowler.',
+    effects: (G, chosen) => {
+      if (chosen.includes('reportAction')) G.book.note('report', 'Report to the match referee: suspected illegal bowling action.');
+      if (chosen.includes('noBallThrow')) G.book.note('noBall', 'No ball called for throwing (not the ICC procedure).');
     }
   };
 

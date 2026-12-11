@@ -40,7 +40,8 @@
     if (!a) return null;
     switch (a.type) {
       case 'lbw': return { happened: !!(res.lbw && res.lbw.truthOut), close: !!(res.lbw && res.lbw.close), evidence: lbwEvidence(res.lbw) };
-      case 'bowled': return { happened: true, close: false, evidence: 'The ball hit the stumps and a bail was removed.' };
+      case 'bowled': if (res.zing) return { happened: false, close: true, evidence: 'The ball hit the stumps and the bails lit up, but neither bail was removed from the top of the stumps. The wicket is not broken (Law 29.1), so the batter is not out. Five batters survived exactly this at the 2019 World Cup.' };
+        return { happened: true, close: false, evidence: 'The ball hit the stumps and a bail was removed.' };
       case 'caught': {
         if (a.bump) return { happened: !res.bump.groundedFirst, close: true, evidence: res.bump.groundedFirst ? 'The ball touched the ground just before it reached the fielder’s hands.' : 'The fingers were under the ball: it carried.' };
         if (res.edge && res.edge.touched === false) return { happened: false, close: res.edge.gapMm < 15, evidence: 'The ball passed ' + res.edge.gapMm + ' mm from the bat: no edge. The sound was the bat hitting the pad.' };

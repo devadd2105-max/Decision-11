@@ -405,6 +405,30 @@
     return P;
   }
 
+  /** Arm positions for something the umpire sees a fielder do between balls (local body frame). */
+  function scenePose(kind, t, dur) {
+    dur = dur || 5;
+    const wob = Math.sin(t * 11) * 0.045;
+    const front = { eL: [-0.21, 1.1, 0.14], eR: [0.21, 1.1, 0.14], hL: [-0.04, 1.0, 0.3], hR: [0.05 + wob, 1.0 + wob * 0.4, 0.3] };
+    if (kind === 'sandpaper') {
+      if (t > dur * 0.72) { const k = smooth((t - dur * 0.72) / 0.5); return Object.assign({}, front, { eR: [0.22, 1.05, 0.08], hR: lerp([0.05, 1.0, 0.3], [0.07, 0.86, 0.13], k) }); }
+      return front;
+    }
+    if (kind === 'rub') return { eL: [-0.25, 1.17, 0.02], eR: [0.24, 1.08, 0.1], hL: [-0.25, 0.92, 0.07], hR: [0.17, 0.86 + wob * 1.5, 0.14] };
+    if (kind === 'thumb') return Object.assign({}, front, { hR: [0.04 + wob * 0.3, 1.0, 0.3] });
+    if (kind === 'mouth') {
+      const ph = (t % 2.4) / 2.4;
+      if (ph < 0.4) return { eL: [-0.21, 1.1, 0.14], hL: [-0.04, 1.0, 0.3], eR: [0.22, 1.25, 0.22], hR: [0.03, 1.58, 0.17] };
+      return front;
+    }
+    if (kind === 'fake') {
+      const k = smooth(t / 0.4), k2 = smooth((t - 0.4) / 0.25);
+      const back = [0.32, 1.7, -0.3], fwd = [0.22, 1.45, 0.55];
+      return { eL: [-0.25, 1.25, 0.25], hL: [-0.2, 1.35, 0.45], eR: [0.3, 1.45, -0.1], hR: lerp(lerp([0.25, 0.92, 0.07], back, k), fwd, k2) };
+    }
+    return {};
+  }
+
   /** Everyone on the field at time t, as { caps, f, opts }. */
   GLWorld.prototype.cast = function (t) {
     const b = this.ball, out = [];
@@ -414,7 +438,22 @@
     // bowler
     const tb = b.nonStriker ? Math.min(t, -0.3) : t;
     const bw = HE.bowlerFig(b.D, tb);
-    out.push({ caps: recol(bw.caps, cols.field), f: bw.f || [0, 0, 1], opts: { skin: '#8d5b3f', number: 19, beard: '#17110c' }, at: bw.pos });
+    // between balls the bowler walks back to his mark, out of the umpire's line of sight
+    if (this.scene) bw.caps = bw.caps.map(c => [add(c[0], [0, 0, -14]), add(c[1], [0, 0, -14]), c[2], c[3], c[4]]);
+    let bcaps = recol(bw.caps, cols.field);
+    if (b.suspect && b.suspect.bent && tb > -0.42 && tb < 0.02) {
+      // a suspect action: the bowling arm is bent at the elbow, then snaps straight at release
+      const fores = bcaps.filter(c => c[4] === 'fore'), arms = bcaps.filter(c => c[4] === 'arm');
+      const k = fores[0] && fores[1] ? (fores[0][1][1] > fores[1][1][1] ? 0 : 1) : -1;
+      if (k >= 0 && arms[k]) {
+        const sh = arms[k][0], hand = fores[k][1];
+        const bend = (b.suspect.deg / 30) * (1 - smooth((tb + 0.1) / 0.1));
+        const mid = lerp(sh, hand, 0.5), side = unit(cross(sub(hand, sh), [0, 0, 1]));
+        const el = add(mid, mul(side, 0.2 * bend));
+        arms[k][1] = el; fores[k][0] = el;
+      }
+    }
+    out.push({ caps: bcaps, f: bw.f || [0, 0, 1], opts: { skin: '#8d5b3f', number: 19, beard: '#17110c' }, at: bw.pos });
     // striker
     const rS = this.runnerZ('S', t);
     if (!rS.running && rS.z === L - C.crease - 0.2 && !(b.res.runTiming && (b.res.runs || b.res.runout) && t > b.tContact + 0.5)) {
@@ -470,10 +509,34 @@
         if (dip > 0) pose = HE.blendPose(pose, HE.POSES.slip, dip);
       }
       if (b.res.catch && b.res.catch.fielderIdx === j && t > b.tContact + b.intercept.t + 0.4) pose = HE.POSES.umpireOut;
-      const lk = fd.keeper
+      let prop = null;
+      // fake fielding: a dive, then an empty-handed throwing action
+      if (b.fake && b.fake.j === j) {
+        const u = t - b.fake.t;
+        if (u > -0.3 && u < 0.35) pose = HE.blendPose(pose, HE.POSES.slip, 1 - smooth(Math.abs(u - 0.05) / 0.3));
+        else if (u >= 0.35 && u < 1.5) pose = Object.assign({}, HE.POSES.stand, scenePose('fake', u - 0.35));
+      }
+      const sc = this.scene && this.scene.j === j ? this.scene : null;
+      if (sc) {
+        const at = this.fielderPos(j, t);
+        f = unit([this.eye[0] - at[0], 0, this.eye[2] - at[2]]);
+        f = unit(add(f, mul([f[2], 0, -f[0]], 0.6)));       // three-quarters on, so the hands can be seen
+        pose = Object.assign({}, HE.POSES.stand, scenePose(sc.kind, sc.t, sc.dur));
+        prop = sc.kind;
+      }
+      const gl = b.gloves && b.gloves.j === j;
+      const lk = fd.keeper || gl
         ? { legs: HE.COL.pads, shirt: cols.field, hands: HE.COL.keeperGloves, bigHands: true, head: '#1d2b5c' }
         : { legs: cols.field, shirt: cols.field, hat: 'cap', head: SKIN[(j * 3) % SKIN.length] };
+      if (gl && !fd.keeper) Object.assign(lk, { legs: cols.field, shirt: cols.field, hat: 'cap', head: SKIN[(j * 3) % SKIN.length] });
       const fig = HE.figure(pose, p, f, 1.0, lk);
+      if (sc) {
+        const J = fig.J, side = unit(cross([0, 1, 0], f));
+        const hide = sc.kind === 'sandpaper' && sc.t > sc.dur * 0.72;
+        this._sceneBall = sc.kind === 'fake' ? null : lerp(J.hL, J.hR, 0.5);
+        if (sc.kind === 'sandpaper' && !hide) fig.caps.push([add(J.hR, mul(side, -0.06)), add(J.hR, mul(side, 0.07)), 0.038, '#ffd21f', 'fore']);
+        if (sc.kind === 'mouth' && sc.t < sc.dur * 0.45) this._sceneBall = J.hL;
+      }
       const caps = fd.keeper ? fig.caps.map(c => (c[4] === 'shin' ? [c[0], c[1], c[2] * 1.05, c[3], 'pad'] : c[4] === 'cap' ? [c[0], c[1], c[2], shade(cols.field, 0.6), c[4]] : c)) : fig.caps.map(c => (c[4] === 'cap' ? [c[0], c[1], c[2], shade(cols.field, 0.6), c[4]] : c));
       const HAIRS = ['#20160f', '#120c08', '#3a2717', '#5b3b22', '#0d0d0d', '#6e5236'];
       out.push({ caps, f, opts: { skin: lk.head && SKINSET.has(lk.head) ? lk.head : '#c58c63', gloveTrim: shade(cols.field, 0.7), number: fd.keeper ? null : [7, 18, 33, 10, 45, 23, 3, 64, 11, 27, 8][j % 11], hair: HAIRS[(j * 5) % HAIRS.length], beard: j % 3 === 1 ? HAIRS[(j * 5) % HAIRS.length] : null }, at: p });
@@ -525,7 +588,9 @@
   // ---------------------------------------------------------------------------------------------
   // Stumps, ball and the frame
   // ---------------------------------------------------------------------------------------------
-  function stumps3(z, broken, t, tBreak) {
+  function stumps3(z, broken, t, tBreak, flashT) {
+    const lit = flashT != null && flashT >= 0 && flashT < 2.4 && Math.floor(flashT * 8) % 2 === 0;
+    const bailCol = lit ? '#ff2b2b' : '#e8c766';
     const G = D11.GL; G.material(G.MAT.paint);
     const xs = [-C.stumpHalfW + C.stumpR, 0, C.stumpHalfW - C.stumpR];
     const back = z > ZC ? 1 : -1;
@@ -534,11 +599,11 @@
       const lean = broken ? s * (i === 1 ? 0.28 : i === 0 ? 0.12 : 0.18) : 0;
       const top = [x + (broken ? (i - 1) * 0.03 * s : 0), C.stumpH * Math.cos(lean), z + back * C.stumpH * Math.sin(lean)];
       G.limb([x, 0, z], top, C.stumpR * 2, '#f1e6c8', false);
-      G.sphere(top, C.stumpR, '#f1e6c8', null, G.JOINT);
+      G.sphere(top, C.stumpR, lit ? '#ff5a4a' : '#f1e6c8', null, G.JOINT);
       G.limb(lerp([x, 0, z], top, 0.72), lerp([x, 0, z], top, 0.8), C.stumpR * 2.05, '#1d3557', false);   // a painted band
     });
     const bail = (x0, x1, k) => {
-      if (!broken) { G.limb([x0, C.stumpH + 0.007, z], [x1, C.stumpH + 0.007, z], 0.012, '#e8c766'); return; }
+      if (!broken) { G.limb([x0, C.stumpH + 0.007, z], [x1, C.stumpH + 0.007, z], lit ? 0.016 : 0.012, bailCol); return; }
       const fly = clamp01((t - tBreak) / 0.6), up = Math.sin(Math.PI * fly) * 0.6;
       const d = back * (0.4 + 1.6 * fly) * (k ? 1.2 : 0.8), sx = (k ? 0.5 : -0.4) * fly;
       const y = Math.max(0.03, (C.stumpH + 0.007) * (1 - fly) + up);
@@ -601,13 +666,14 @@
     G.begin();
     const broken = this.brokenAt(t);
     stumps3(0, broken.A, t, this.breakTime('A'));
-    stumps3(L, broken.B, t, this.breakTime('B'));
+    stumps3(L, broken.B, t, this.breakTime('B'), b && b.res && b.res.zing && b.flight.atStumps ? t - b.flight.atStumps.t : null);
     if (this.showProtected) {
       const z0 = C.crease + 1.52, z1 = L - C.crease - 1.52;
       for (const x of [-0.305, 0.305]) for (let z = z0; z < z1; z += 0.8) G.face([[x - 0.015, 0.03, z], [x + 0.015, 0.03, z], [x + 0.015, 0.03, Math.min(z1, z + 0.4)], [x - 0.015, 0.03, Math.min(z1, z + 0.4)]], '#ffd878', true);
     }
     let bp = null;
     if (b) {
+      this._sceneBall = null;
       for (const p of this.cast(t)) {
         const d = Math.hypot(p.at[0] - this.eye[0], p.at[2] - this.eye[2]);
         const opts = Object.assign({ far: d > 40 }, p.opts || {});
@@ -616,6 +682,7 @@
       }
       if (b.res.helmet) { G.dome([0.4, 0, L + 17], 0.14, '#20263a', [0.3, 1, 0], 1.1); }
       bp = this.ballPos(t);
+      if (this.scene) bp = this._sceneBall || null;
       if (bp) {
         const red = b.planned === 'tamper' ? '#8f1a14' : '#a3121b';
         G.material(G.MAT.gloss);
