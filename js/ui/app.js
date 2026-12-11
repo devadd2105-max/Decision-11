@@ -79,6 +79,8 @@
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
     hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
     play: '<path d="m6 3 14 9-14 9V3z"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
     school: '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
     history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
     book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
@@ -142,13 +144,23 @@
           <label>Mode<select id="sMode">
             <option value="default">Default: every ball, at the game’s pace</option>
             <option value="skip">Skip: only balls that may need you (decided by you, never for you)</option></select></label>
-          <label>Overs per side<select id="sOvers"><option value="20">20 (full T20)</option><option value="5">5 (short match)</option><option value="2">2 (quick test)</option></select></label>
+          <label>Format<select id="sOvers"><option value="20">T20: 20 overs a side</option><option value="10">T10: 10 overs a side</option><option value="5">Short match: 5 overs a side</option><option value="2">Quick match: 2 overs a side</option></select></label>
           <label>Match seed<input id="sSeed" type="number" placeholder="random"></label>
+        </div>
+        <h3 class="sub">Conditions</h3>
+        <div class="grid2">
+          <label>Start time<select id="sLight"><option value="day">Day match</option><option value="twilight">Day/night (starts in daylight)</option><option value="night">Night match under lights</option></select></label>
+          <label>Weather<select id="sWeather"><option value="clear">Sunny and clear</option><option value="overcast">Overcast</option><option value="humid">Hot and humid (dew later)</option></select></label>
+          <label>Pitch<select id="sPitch"><option value="">The ground’s usual pitch</option><option value="flat">Flat, good for batting</option><option value="green">Green, helps seam</option><option value="dry">Dry, will turn</option><option value="dusty">Dusty, worn</option></select></label>
+          <label>Chance of rain <output id="sRainOut">20%</output><input id="sRain" type="range" min="0" max="100" step="5" value="20"></label>
         </div>
         <p class="note">Difficulty changes how hard it is to see and manage the match. It never changes the Laws.</p>
         <div class="row"><button class="btn" id="bBack">Back</button><button class="btn primary" id="bGo">Go to the ground</button></div>
       </section>`);
     $('#sHome').value = 'rsa'; $('#sAway').value = 'aus';
+    $('#sRain').oninput = () => { $('#sRainOut').textContent = $('#sRain').value + '%'; };
+    const lightFor = () => { const v = D11.VENUES.find(x => x.id === ($('#sVenue').value || (D11.TEAMS.find(t => t.id === $('#sHome').value) || {}).home)); $('#sLight').value = v && v.lights ? 'night' : 'day'; };
+    $('#sVenue').onchange = lightFor; $('#sHome').addEventListener('change', lightFor); lightFor();
     $('#sDiff').value = App.settings.difficulty;
     $('#sMode').value = App.settings.mode;
     $('#bBack').onclick = home;
@@ -156,8 +168,15 @@
       const home_ = $('#sHome').value, away = $('#sAway').value;
       if (home_ === away) { toast('Pick two different sides.', 'bad'); return; }
       const seed = +$('#sSeed').value || (Math.random() * 4294967295) >>> 0;
-      const s = { seed, home: home_, away, venue: $('#sVenue').value || null, difficulty: $('#sDiff').value, mode: $('#sMode').value, overs: +$('#sOvers').value };
+      const conditions = { light: $('#sLight').value, weather: $('#sWeather').value, pitch: $('#sPitch').value || null, rain: +$('#sRain').value };
+      const s = { seed, home: home_, away, venue: $('#sVenue').value || null, difficulty: $('#sDiff').value, mode: $('#sMode').value, overs: +$('#sOvers').value, conditions };
       App.G = new D11.Game(s);
+      const M = App.G.M;
+      if (conditions.pitch && D11.PITCH[conditions.pitch]) { M.pitch = Object.assign({ type: conditions.pitch }, D11.PITCH[conditions.pitch]); M.prematch = D11.prematchTruth(M); }
+      M.weather.cloud = { clear: 8, overcast: 88, humid: 35 }[conditions.weather];
+      M.weather.temp = conditions.weather === 'humid' ? Math.max(M.weather.temp, 31) : M.weather.temp;
+      M.weather.rainRisk = conditions.rain >= 30;
+      M.weather.light = conditions.light === 'day' ? 'natural' : 'floodlit';
       App.G.mode = s.mode;
       prematch();
     };
@@ -168,6 +187,12 @@
   // Nothing is marked here: what you record goes in your notebook, and how you did is in the
   // post-match report.
   // =============================================================================================
+  // Bat makers and models, and the match-ball maker by host country (names only, no logos)
+  const BAT_MODELS = [['Gray-Nicolls', 'Legend', '#14213d', '#e63946'], ['Gunn & Moore', 'Diamond', '#0b3d2e', '#f4c430'], ['Kookaburra', 'Ghost', '#111111', '#e9ecef'],
+    ['SS', 'Ton', '#7a1020', '#f4f1ea'], ['New Balance', 'TC 1260', '#1d1d1f', '#e03a3e'], ['SG', 'Sunny Tonny', '#0d47a1', '#ffd54d'], ['MRF', 'Genius', '#c62828', '#ffffff'], ['Spartan', 'CG Authority', '#212121', '#ffb300']];
+  const batModel = owner => { let h = 0; for (const c of owner) h = (h * 33 + c.charCodeAt(0)) >>> 0; return BAT_MODELS[h % BAT_MODELS.length]; };
+  const ballMaker = M => ({ eng: 'Dukes', ind: 'SG' }[M.home.id] || 'Kookaburra');
+  const BALL_NAME = { Dukes: 'Dukes white ball', SG: 'SG white ball', Kookaburra: 'Kookaburra Turf White' };
   const PM_STEPS = [
     { id: 'pitch', t: 'Pitch and creases', d: 'Tape the creases at both ends, check the stumps, read the moisture meter.' },
     { id: 'ground', t: 'Boundary and outfield', d: 'Wheel the boundary and walk the outfield for anything dangerous.' },
@@ -187,7 +212,7 @@
         <header class="page-head">
           <div><div class="eyebrow">Before the match</div><h1>${esc(M.venue.name)}</h1>
             <p class="lede">You and ${esc(M.officials.partner)} arrive two hours early. Work through the checklist and record what you find. Nothing is marked now: you’ll see how you did in the post-match report.</p></div>
-          <div class="chips"><span class="chip">${esc(M.home.name)} v ${esc(M.away.name)}</span><span class="chip">${M.weather.temp}°C • ${M.weather.cloud}% cloud</span><span class="chip">${M.venue.lights ? 'Floodlit' : 'Day match'}</span><span class="chip">${esc(M.pitch.type)} pitch</span></div>
+          <div class="chips"><span class="chip">${esc(M.home.name)} v ${esc(M.away.name)}</span><span class="chip">${M.weather.temp}°C • ${M.weather.cloud}% cloud</span><span class="chip">${M.weather.light === 'floodlit' ? 'Under lights' : 'Day match'}</span><span class="chip">${esc(M.pitch.type)} pitch</span><span class="chip">Rain ${G.setup.conditions ? G.setup.conditions.rain : (M.weather.rainRisk ? 40 : 10)}%</span></div>
         </header>
         <div class="pm-grid">
           <nav class="pm-steps" aria-label="Checklist">${PM_STEPS.map((s, i) => `<button class="pm-step ${i ? '' : 'on'}" data-step="${i}"><span class="pm-dot" id="dot${i}"></span><span><b>${s.t}</b><small>${s.d}</small></span></button>`).join('')}</nav>
@@ -236,18 +261,19 @@
     pane(0).innerHTML = `
       <h2>Pitch and creases</h2>
       <p class="muted">Lay the steel tape from the line of the stumps. Read it yourself where the paint crosses the tape: the Law measures to the <b>back edge</b> of the popping crease and the <b>inside edge</b> of the return crease.</p>
+      <div class="card"><div class="card-h"><h3>Moisture meter</h3><span class="muted small">What it’s for</span></div>
+        <p class="small">The probe reads how much water is in the top of the pitch, from 0 (bone dry) to 1 (saturated). It does not make the pitch fit or unfit on its own; it tells you how it is likely to play and gives you a baseline. If rain comes later you compare against it, together with the thumb test. Above about 0.7 expect seam movement and some uneven bounce early; very different ends are worth noting in your report.</p>
+        <div class="meters">${['A', 'B'].map(e => `<div><canvas class="dialCv" id="moist${e}" width="200" height="120"></canvas><button class="btn small" data-moist="${e}">Probe end ${e}</button></div>`).join('')}</div>
+      </div>
       <div class="ends">${['A', 'B'].map(e => `<div class="card end">
         <div class="card-h"><h3>End ${e}</h3><span class="muted small">${e === 'A' ? 'Pavilion end' : 'Sight-screen end'}</span></div>
         <canvas class="creaseCv" data-end="${e}" width="520" height="250"></canvas>
         <div class="tools"><button class="btn small" data-tape="${e}:popping">Tape: popping crease</button><button class="btn small" data-tape="${e}:return">Tape: return crease</button><button class="btn small" data-tape="${e}:stumps">Rule: stump height</button></div>
-        <canvas class="tapeCv" id="tape${e}" width="520" height="92"></canvas>
+        <canvas class="tapeCv" id="tape${e}" width="520" height="110"></canvas>
         <p class="small muted" id="tapeNote${e}">Choose a measurement. The close-up shows the tape where the line crosses it.</p>
         ${choice('crease-' + e, 0, ['ok', 'Correctly marked'], ['fault', 'Have it re-marked'])}
       </div>`).join('')}</div>
-      <div class="card"><div class="card-h"><h3>Moisture meter</h3><span class="muted small">What it’s for</span></div>
-        <p class="small">The probe reads how much water is in the top of the pitch, from 0 (bone dry) to 1 (saturated). It does not make the pitch fit or unfit on its own; it tells you how it is likely to play and gives you a baseline. If rain comes later you compare against it, together with the thumb test. Above about 0.7 expect seam movement and some uneven bounce early; very different ends are worth noting in your report.</p>
-        <div class="meters">${['A', 'B'].map(e => `<div><canvas class="dialCv" id="moist${e}" width="200" height="120"></canvas><button class="btn small" data-moist="${e}">Probe end ${e}</button></div>`).join('')}</div>
-      </div>`;
+`;
     $$('.creaseCv').forEach(cv => drawCrease(cv, T.crease[cv.dataset.end], null));
     $$('.tapeCv').forEach(cv => drawTape(cv, null));
     $$('[data-tape]').forEach(b => b.onclick = () => {
@@ -288,28 +314,59 @@
     };
     const t2 = x => x.toFixed(1);
     $('#bGround').onclick = () => {
-      const items = ['Sprinkler covers', 'Rope fixings', 'Sight-screens', 'Advertising boards', 'Playing area'];
+      // walk a lap just inside the rope; each check comes up as you reach it
+      const items = [['Sprinkler covers', 0.55], ['Rope fixings', 1.9], ['Sight-screens', Math.PI * 1.5], ['Advertising boards', 3.4], ['Playing area', 5.4]];
       const hz = T.pitch.hazard || '';
       const bad = hz.includes('sprinkler') ? 0 : hz.includes('rope') ? 1 : hz.includes('sightscreen') ? 2 : -1;
-      $('#groundList').innerHTML = items.map((t, i) => `<li class="${i === bad ? 'warn' : 'okk'}">${esc(t)}${i === bad ? ': ' + esc(hz) : ''}</li>`).join('');
-      record('walk', 1, 'Walked the outfield.');
+      const list = $('#groundList'), btn = $('#bGround');
+      list.innerHTML = ''; btn.disabled = true;
+      const k = groundScale(gcv, M, T), cx = gcv.width / 2, cy = gcv.height / 2, start = performance.now(), dur = reduced() ? 600 : 7000;
+      const shown = new Set();
+      const frame = now => {
+        if (!document.body.contains(gcv)) return;
+        const f = Math.min(1, (now - start) / dur), a = -Math.PI / 2 + f * Math.PI * 2;
+        drawGround(gcv, M, T, taps);
+        const g = gcv.getContext('2d');
+        // the path walked so far
+        g.strokeStyle = 'rgba(198,243,107,.85)'; g.lineWidth = 3; g.setLineDash([2, 6]); g.beginPath();
+        for (let i = 0; i <= 120 * f; i++) { const b = -Math.PI / 2 + i / 120 * Math.PI * 2, r = (ropeR(M, T, b) - 4) * k; g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(b) * r, cy + Math.sin(b) * r); }
+        g.stroke(); g.setLineDash([]);
+        // you, walking
+        const r = (ropeR(M, T, a) - 4) * k, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, step = Math.sin(now / 90) * 2;
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x + 2, y + 9, 7, 3, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#101923'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 3 + step, y + 8); g.moveTo(x, y); g.lineTo(x + 3 - step, y + 8); g.stroke();
+        g.fillStyle = '#f1f0e9'; g.fillRect(x - 4, y - 9, 8, 10);
+        g.fillStyle = '#101923'; g.beginPath(); g.arc(x, y - 12, 3.6, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#f1f0e9'; g.beginPath(); g.ellipse(x, y - 14.5, 6, 2.2, 0, 0, Math.PI * 2); g.fill();     // the umpire's hat
+        items.forEach(([t, at], i) => {
+          const walked = ((a + Math.PI / 2) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2), want = ((at + Math.PI / 2) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          if (!shown.has(i) && (walked >= want || f >= 1)) {
+            shown.add(i);
+            const li = document.createElement('li'); li.className = i === bad ? 'warn' : 'okk'; li.textContent = t + (i === bad ? ': ' + hz : ''); list.appendChild(li);
+          }
+          if (shown.has(i)) { const rr = (ropeR(M, T, at) - 9) * k; g.fillStyle = i === bad ? '#E45B61' : '#64C995'; g.beginPath(); g.arc(cx + Math.cos(at) * rr, cy + Math.sin(at) * rr, 4.5, 0, Math.PI * 2); g.fill(); }
+        });
+        if (f < 1) requestAnimationFrame(frame);
+        else { btn.disabled = false; btn.textContent = 'Walk it again'; record('walk', 1, 'Walked the outfield.'); }
+      };
+      requestAnimationFrame(frame);
     };
 
     // ---------- 3. match balls ----------
     pane(2).innerHTML = `
       <h2>Match balls</h2>
-      <p class="muted">The manufacturer’s box holds 12 new balls. Inspect as many as you need, then choose one ball for each innings. Choose carefully: once chosen, it goes into your pocket.</p>
+      <p class="muted">The manufacturer’s box holds 12 new balls, all <b>${esc(BALL_NAME[ballMaker(M)])}</b>. Inspect as many as you need, then choose one ball for each innings. Choose carefully: once chosen, it goes into your pocket.</p>
       <div class="split balls-split">
-        <div class="card"><div class="card-h"><h3>The box</h3><span class="muted small">Tap a ball to inspect it</span></div><div class="ballbox" id="ballBox">${T.balls.map(b => `<button class="bslot" data-b="${b.id}"><canvas width="84" height="84"></canvas><span>${b.id}</span></button>`).join('')}</div>
+        <div class="card"><div class="card-h"><h3>The box</h3><span class="muted small">Tap a ball to inspect it</span></div><div class="ballbox" id="ballBox">${T.balls.map(b => `<button class="bslot" data-b="${b.id}"><canvas width="84" height="84"></canvas><span>${b.id}</span><small>${esc(ballMaker(M))}</small></button>`).join('')}</div>
           <div class="picks"><div class="pick" id="pick0"><span>Innings 1</span><b>—</b></div><div class="pick" id="pick1"><span>Innings 2</span><b>—</b></div></div></div>
         <div class="card" id="ballBench"><div class="card-h"><h3>Inspection bench</h3></div><p class="muted">Pick a ball from the box.</p></div>
       </div>`;
-    $$('.bslot').forEach(s => drawBallCv($('canvas', s), { shine: 1, scuffs: 0, seam: 1, overs: 0, seed: s.dataset.b.length + +s.dataset.b.slice(1) }, 0.5, { tilt: 0.2 }));
+    $$('.bslot').forEach(s => drawBallCv($('canvas', s), { white: true, shine: 1, scuffs: 0, seam: 1, overs: 0, seed: s.dataset.b.length + +s.dataset.b.slice(1) }, 0.5, { tilt: 0.2 }));
     const bench = id => {
       const bl = T.balls.find(x => x.id === id);
       $$('.bslot').forEach(x => x.classList.toggle('on', x.dataset.b === id));
       const st = { mass: null, rings: null, seam: null };
-      $('#ballBench').innerHTML = `<div class="card-h"><h3>Ball ${esc(bl.id)}</h3><span class="muted small">Drag the ball to turn it</span></div>
+      $('#ballBench').innerHTML = `<div class="card-h"><h3>Ball ${esc(bl.id)} <span class="muted">• ${esc(BALL_NAME[ballMaker(M)])}</span></h3><span class="muted small">Drag the ball to turn it</span></div>
         <div class="bench"><canvas id="benchBall" width="240" height="240" class="grab"></canvas>
           <div class="benchtools">
             <button class="btn small" id="tScale">Weigh on the scale</button><div class="readout" id="rScale">— g</div>
@@ -317,7 +374,7 @@
             <button class="btn small" id="tSeam">Check the seam</button><div class="readout" id="rSeam">—</div>
           </div></div>
         <div class="row left"><button class="btn" data-use="0">Use for innings 1</button><button class="btn" data-use="1">Use for innings 2</button></div>`;
-      const bc = { shine: 1, scuffs: 0, seam: 1, overs: 0, seamSplit: bl.seam !== 'proud' };
+      const bc = { white: true, shine: 1, scuffs: 0, seam: 1, overs: 0, seamSplit: bl.seam !== 'proud' };
       spinnable($('#benchBall'), bc);
       $('#tScale').onclick = () => { animateNumber($('#rScale'), 140, bl.mass, ' g', 1); record('w' + id, 2, 'Weighed ' + id + '.'); };
       $('#tRings').onclick = () => {
@@ -341,7 +398,7 @@
     pane(3).innerHTML = `
       <h2>Bats</h2>
       <p class="muted">The openers bring their bats to the umpires’ room. Slide the gauge from the toe up the blade. A legal bat passes right through to the shoulder.</p>
-      <div class="bats">${T.bats.map((b, i) => `<div class="card bat"><div class="card-h"><h3>${esc(b.owner)}</h3><span class="muted small">${esc(b.team)}</span></div>
+      <div class="bats">${T.bats.map((b, i) => `<div class="card bat"><div class="card-h"><h3>${esc(b.owner)}</h3><span class="muted small">${esc(b.team)} • ${esc(batModel(b.owner).slice(0, 2).join(' '))}</span></div>
         <canvas class="batCv" data-bat="${i}" width="520" height="120"></canvas>
         <label class="slider">Gauge position<input type="range" min="0" max="100" value="0" data-gauge="${i}"></label>
         <p class="small" id="g${i}">The gauge is at the toe.</p>
@@ -439,25 +496,34 @@
   /** Close-up of the tape (cm marks) with the paint or stump top crossing it at the true value. */
   function drawTape(cv, m) {
     const g = cv.getContext('2d'), w = cv.width, h = cv.height;
-    g.fillStyle = '#20271f'; g.fillRect(0, 0, w, h);
-    if (!m) { g.fillStyle = '#7f9387'; g.font = '13px system-ui'; g.textAlign = 'center'; g.fillText('Tape close-up', w / 2, h / 2 + 4); g.textAlign = 'left'; return; }
-    const centre = Math.round(m.v) , pxPerCm = 22, x0 = w / 2 - (m.v - centre) * pxPerCm;
-    // tape body
-    const ty = 18, th = 54;
-    const tg = g.createLinearGradient(0, ty, 0, ty + th); tg.addColorStop(0, '#ffdf5c'); tg.addColorStop(1, '#e8bd1c');
+    g.fillStyle = '#2f5a36'; g.fillRect(0, 0, w, h);
+    if (!m) { g.fillStyle = '#a8c3ad'; g.font = '600 14px system-ui'; g.textAlign = 'center'; g.fillText('Tape close-up', w / 2, h / 2 + 5); g.textAlign = 'left'; return; }
+    // a steel tape in centimetres: one number per centimetre, big enough to read
+    const pxPerCm = 46, centre = Math.round(m.v), x0 = w / 2 - (m.v - centre) * pxPerCm, xv = x0 + (m.v - centre) * pxPerCm;
+    const ty = 22, th = 50;
+    // the thing being measured sits on the grass under the tape: crease paint, or the stump top
+    if (m.what === 'stumps') { g.fillStyle = '#e9dcc0'; g.fillRect(0, ty + th - 2, xv, 18); }
+    else { g.fillStyle = '#f7f5ee'; g.fillRect(xv, 0, 5 * pxPerCm, h); }
+    const tg = g.createLinearGradient(0, ty, 0, ty + th); tg.addColorStop(0, '#ffe36b'); tg.addColorStop(1, '#ecc22a');
     g.fillStyle = tg; g.fillRect(0, ty, w, th);
-    g.fillStyle = '#111'; g.textAlign = 'center';
-    for (let cm = centre - 14; cm <= centre + 14; cm++) {
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, ty + th, w, 2);
+    g.fillStyle = '#141414'; g.textAlign = 'center';
+    for (let cm = centre - 8; cm <= centre + 8; cm++) {
       const x = x0 + (cm - centre) * pxPerCm;
-      for (let mm = 0; mm < 10; mm++) { const xm = x + mm * pxPerCm / 10; g.fillRect(xm, ty, 1, mm === 5 ? 12 : 7); }
-      g.fillRect(x - 0.75, ty, 1.5, 20);
-      g.font = '700 13px system-ui'; g.fillText(m.what === 'stumps' ? cm : (cm / 100).toFixed(2), x, ty + 38);
+      for (let mm = 1; mm < 10; mm++) g.fillRect(x + mm * pxPerCm / 10 - 0.5, ty, 1, mm === 5 ? 13 : 8);
+      g.fillRect(x - 1, ty, 2, 19);
+      g.font = '700 17px system-ui';
+      g.fillText(String(cm), x, ty + 40);
     }
+    g.font = '600 11px system-ui'; g.textAlign = 'left'; g.fillStyle = '#141414';
+    g.fillText('cm', 6, ty + th - 6);
+    // the reading edge: back edge of the popping crease, inside edge of the return crease, top of the stump
+    g.fillStyle = '#d7263d'; g.fillRect(xv - 1, ty - 14, 2, th + 28);
+    const cap = m.what === 'stumps' ? 'top of the stump' : m.what === 'popping' ? 'back edge of the line' : 'inside edge of the line';
+    g.font = '600 11px system-ui'; g.textAlign = 'center'; const cx = Math.min(w - 74, Math.max(74, xv)), cw = g.measureText(cap).width + 14;
+    g.fillStyle = '#d7263d'; g.beginPath(); g.roundRect ? g.roundRect(cx - cw / 2, h - 17, cw, 15, 4) : g.rect(cx - cw / 2, h - 17, cw, 15); g.fill();
+    g.fillStyle = '#ffffff'; g.fillText(cap, cx, h - 5.5);
     g.textAlign = 'left';
-    // the thing being measured: a white painted band whose back/inside edge is at v, or the stump top
-    const xv = x0 + (m.v - centre) * pxPerCm;
-    if (m.what === 'stumps') { g.fillStyle = 'rgba(240,232,210,.95)'; g.fillRect(0, ty + th - 6, xv, 22); g.fillStyle = '#c33'; g.fillRect(xv - 1, ty - 8, 2, th + 26); }
-    else { g.fillStyle = 'rgba(255,255,255,.82)'; g.fillRect(m.what === 'popping' ? xv : xv, 0, 5.5 * pxPerCm / 1, h); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(xv - 1, 0, 2, h); }
   }
 
   /** A needle gauge: moisture (0..1) or lux. */
@@ -543,7 +609,7 @@
     const grd = g.createLinearGradient(0, cy - wid, 0, cy + wid); grd.addColorStop(0, '#f0d7a4'); grd.addColorStop(0.5, '#e1bf83'); grd.addColorStop(1, '#c79e5f');
     g.fillStyle = grd; g.beginPath(); g.moveTo(x0, cy - wid * 0.96); g.quadraticCurveTo(x0 - 10, cy, x0, cy + wid * 0.96); g.lineTo(xs - 30, cy + wid); g.quadraticCurveTo(xs, cy + wid * 0.5, xs, cy); g.quadraticCurveTo(xs, cy - wid * 0.5, xs - 30, cy - wid); g.closePath(); g.fill();
     g.strokeStyle = 'rgba(120,80,30,.35)'; for (let i = 1; i < 9; i++) { g.beginPath(); g.moveTo(x0 + 6, cy - wid + i * wid * 0.22); g.lineTo(xs - 40, cy - wid + i * wid * 0.22); g.stroke(); }
-    g.fillStyle = '#1d3557'; g.fillRect(x0 + 120, cy - wid, 60, wid * 2); g.fillStyle = '#fff'; g.font = '700 11px system-ui'; g.fillText('PRO', x0 + 136, cy + 4);
+    const bm = batModel(b.owner || ''); g.fillStyle = bm[2]; g.fillRect(x0 + 96, cy - wid, 150, wid * 2); g.fillStyle = bm[3]; g.fillRect(x0 + 96, cy - wid, 150, 3); g.fillRect(x0 + 96, cy + wid - 3, 150, 3); g.font = '700 13px system-ui'; g.textAlign = 'center'; g.fillText(bm[0].toUpperCase(), x0 + 171, cy - 1); g.font = '600 10px system-ui'; g.fillText(bm[1].toUpperCase(), x0 + 171, cy + 12); g.textAlign = 'left';
     // the gauge
     const gx = x0 + 8 + (xs - 50 - x0) * pos / 100;
     const stuck = !b.gauge && pos >= 46;
@@ -586,7 +652,7 @@
       const y1 = ny * ct - nz * st, z1 = ny * st + nz * ct;
       const lx = nx * cr - z1 * sr, lz = nx * sr + z1 * cr, ly = y1;
       // leather
-      let R = 150, Gc = 22, B = 26;
+      let R = bc.white ? 226 : 150, Gc = bc.white ? 223 : 22, B = bc.white ? 212 : 26;
       const grain = noise(lx, ly, lz, 38) * 0.6 + noise(lx, ly, lz, 90) * 0.4;
       R += (grain - 0.5) * 34; Gc += (grain - 0.5) * 8; B += (grain - 0.5) * 8;
       // the rough side (lx < 0) wears: lighter, pinker, scratched
@@ -724,7 +790,7 @@
     cv.onpointermove = e => { if (!last) return; const p = pos(e); g.strokeStyle = '#1b2a6b'; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke(); inked += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; if (inked > 60) $('#bWalkOut').disabled = false; };
     cv.onpointerup = cv.onpointercancel = () => { last = null; };
     $('#bClear').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); inked = 0; $('#bWalkOut').disabled = true; };
-    $('#bWalkOut').onclick = () => { G.book.note && G.book.note('sheets', 'Team sheets signed by both captains, the umpires and the match referee.'); G.start(); App.introPending = true; live(); };
+    $('#bWalkOut').onclick = () => { G.book.note && G.book.note('sheets', 'Team sheets signed by both captains, the umpires and the match referee.'); G.start(); App.introPending = true; if (D11.wobbleLive) D11.wobbleLive(); else live(); };
   }
 
   // =============================================================================================
@@ -2013,6 +2079,7 @@
     if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
   });
 
+  App.ui = { main, modal, toast, esc, icon, store, home, career, $, $$, stopLoop, setup };
   window.addEventListener('pointerdown', () => HE.unlockAudio && HE.unlockAudio(), { once: true });
   home();
 })();
