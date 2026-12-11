@@ -226,14 +226,23 @@
     }
     const bShort = !!T.boundary.short;
     add('Boundary', bShort === (form.boundary === 'fault'), bShort ? 'The rope on the ' + T.boundary.short + ' was ' + T.boundary.shortDist + ' m from the pitch: under the 59.43 m (65 yd) minimum. Have it moved back.' : 'Boundary within limits (minimum 59.43 m, maximum 82.29 m).', 'Law 19.1; ICC PC 19.1', 1);
-    let ballsOk = true; const badBalls = [];
-    for (const b of T.balls) {
-      const legal = b.mass >= S.ball.massMin && b.mass <= S.ball.massMax && b.circ >= S.ball.circMin && b.circ <= S.ball.circMax && b.seam === 'proud';
-      const said = form.balls && form.balls[b.id] === 'accept';
-      if (legal !== said) ballsOk = false;
-      if (!legal) badBalls.push(b.id + ' (' + b.mass + ' g, ' + b.circ + ' cm' + (b.seam !== 'proud' ? ', ' + b.seam : '') + ')');
+    const ballLegal = b => b.mass >= S.ball.massMin && b.mass <= S.ball.massMax && b.circ >= S.ball.circMin && b.circ <= S.ball.circMax && b.seam === 'proud';
+    const badBalls = T.balls.filter(b => !ballLegal(b)).map(b => b.id + ' (' + b.mass + ' g, ' + b.circ + ' cm' + (b.seam !== 'proud' ? ', ' + b.seam : '') + ')');
+    const spec = 'A new ball must weigh ' + S.ball.massMin + '–' + S.ball.massMax + ' g, measure ' + S.ball.circMin + '–' + S.ball.circMax + ' cm round and have an intact seam.';
+    if (form.matchBalls) {
+      // chosen from the box: one ball for each innings
+      const picks = form.matchBalls.map(id => T.balls.find(b => b.id === id)).filter(Boolean);
+      const bad = picks.filter(b => !ballLegal(b));
+      const ok = picks.length === 2 && picks[0] !== picks[1] && !bad.length;
+      add('Match balls chosen from the box', ok, (picks.length < 2 ? 'You needed to choose a ball for each innings. ' : '') + (bad.length ? 'You chose ' + bad.map(b => b.id + ' (' + b.mass + ' g, ' + b.circ + ' cm' + (b.seam !== 'proud' ? ', ' + b.seam : '') + ')').join(' and ') + ', which is out of specification. ' : '') + 'Out of specification in the box: ' + (badBalls.join('; ') || 'none') + '. ' + spec, 'Law 4', 1);
+    } else {
+      let ballsOk = true;
+      for (const b of T.balls) {
+        const said = form.balls && form.balls[b.id] === 'accept';
+        if (ballLegal(b) !== said) ballsOk = false;
+      }
+      add('Match balls', ballsOk, 'Reject: ' + (badBalls.join('; ') || 'none') + '. ' + spec, 'Law 4', 1);
     }
-    add('Match balls', ballsOk, 'Reject: ' + (badBalls.join('; ') || 'none') + '. A new ball must weigh ' + S.ball.massMin + '–' + S.ball.massMax + ' g and measure ' + S.ball.circMin + '–' + S.ball.circMax + ' cm round.', 'Law 4', 1);
     let batsOk = true; const badBats = [];
     T.bats.forEach((b, i) => {
       const legal = b.length <= S.bat.lengthMax && b.width <= S.bat.widthMax && b.depth <= S.bat.depthMax && b.edge <= S.bat.edgeMax && b.gauge;

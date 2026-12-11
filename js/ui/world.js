@@ -22,10 +22,52 @@
     this.showOut = false;
     this.signal = null;        // umpire signal being shown
     this.colours = { bat: '#1d2b5c', field: '#7a1f2b' };
+    // the umpire's head: null = the eyes follow the play; {yaw, pitch} = where the user has turned to look
+    this.head = null;
+    this.zoomK = 1;           // binocular-style zoom of the umpire's view (pinch / wheel)
+    this.introT = null;       // seconds into the walk-out (null when not playing the walk-out)
+    this.walkOff = null;      // { who: 'S'|'N', t } a dismissed batter walking off
+    const self = this;
+    this.onDrag = function (dx, dy) {
+      if (self.camMode !== 'eyes') return false;
+      if (!self.head) {
+        const f = self.f || [0, 0, 1];
+        self.head = { yaw: Math.atan2(f[0], f[2]), pitch: Math.asin(Math.max(-1, Math.min(1, f[1]))) };
+      }
+      const k = 0.0045 * Math.max(0.35, (self.cam.fov || 0.6) / 0.6);
+      self.head.yaw -= dx * k;
+      self.head.pitch = Math.max(-1.25, Math.min(1.2, self.head.pitch + dy * k));
+      if (self.onLook) self.onLook();
+      return true;
+    };
+    this.onZoom = function (f) {
+      if (self.camMode !== 'eyes') return false;
+      self.zoomK = Math.max(0.25, Math.min(2.2, self.zoomK * f));
+      self.dirty = true;
+      return true;
+    };
   }
   World.prototype = Object.create(HE.View3D.prototype);
   World.prototype.constructor = World;
   D11.World = World;
+  /** Turn the umpire's head by an angle (radians), e.g. from the on-screen arrows. */
+  World.prototype.turnHead = function (dYaw, dPitch) {
+    const f = this.f || [0, 0, 1];
+    if (!this.head) this.head = { yaw: Math.atan2(f[0], f[2]), pitch: Math.asin(Math.max(-1, Math.min(1, f[1]))) };
+    this.head.yaw += dYaw; this.head.pitch = Math.max(-1.25, Math.min(1.2, this.head.pitch + (dPitch || 0)));
+    // turning round with the buttons: bring the eyes up to the horizon so you see the ground, not your feet
+    if (Math.abs(dYaw) > 0.3) this.head.pitch = Math.abs(dYaw) > 2 ? -0.03 : Math.max(-0.1, Math.min(0.15, this.head.pitch));
+    this._turnGoal = null;
+    this.dirty = true;
+  };
+  /** Back to following the play with your eyes. */
+  World.prototype.recentre = function () { this.head = null; this.zoomK = 1; this.camMode = 'eyes'; this.dirty = true; };
+  /** Which side of the pitch the bowler runs in on (+1 or -1). */
+  World.prototype.bowlSide = function () { const b = this.ball; const rx = b && b.D ? b.D.P.releaseX : 0.4; return rx >= 0 ? 1 : -1; };
+  /** Running lanes: the batters run either side of the pitch, clear of the umpire's line of sight. */
+  World.prototype.lane = function (who) { const s = this.bowlSide(); return who === 'N' ? -s * 1.45 : s * 1.2; };
+  /** Where the pavilion gate is (the batters walk off and on through it). */
+  World.prototype.gate = function () { const bnd = this.M ? this.M.venue.boundary : { straight: 70 }; return [0, 0, L / 2 + bnd.straight * 1.02]; };
 
   World.prototype.setBall = function (ball, M, role, colours) {
     this.ball = ball; this.M = M; this.role = role; this.D = ball ? ball.D : null; this._chaser = null;
@@ -40,8 +82,8 @@
     if (this.role === 'BEU') {
       // stand just to the side of the stumps, away from the bowler's run-up
       const rx = b && b.D ? b.D.P.releaseX : 0.4;
-      const ex = rx >= 0 ? -0.5 : 0.5;
-      return { eye: [ex, 1.66, -1.9], target: [0, 0.55, L - 0.6], fov: 0.42 };
+      const ex = rx >= 0 ? -0.22 : 0.22;
+      return { eye: [ex, 1.68, -2.1], target: [0, 0.5, L - 0.6], fov: 0.46 };
     }
     return { eye: [leg * 19.5, 1.62, L - C.crease], target: [0, 0.6, L - 1.4], fov: 0.62 };
   };
@@ -190,6 +232,19 @@
 
   /** Follow the ball with the umpire's eyes (and the glance down at the front foot). */
   World.prototype.followCam = function () {
+    // the walk-out: a sweep round the ground that settles at your position
+    if (this.camMode === 'intro' && this.introT != null) {
+      const T = this.introT, D = 9;
+      const bnd = this.M ? this.M.venue.boundary : { straight: 70, square: 65 };
+      const s = smooth(T / (D - 2));
+      const a = 2.2 + T * 0.32;
+      const R = (bnd.square + 30) * (1 - s) + 34 * s, y = 48 * (1 - s) + 9 * s;
+      let e = { eye: [Math.sin(a) * R, y, L / 2 - Math.cos(a) * R], target: [0, 1.2, L / 2 + 6 * (1 - s)], fov: 0.9 - 0.25 * s };
+      const k = smooth((T - (D - 2.2)) / 2.2);
+      if (k > 0) { const u = this.eyes(); e = { eye: lerp(e.eye, u.eye, k), target: lerp(e.target, u.target, k), fov: e.fov + (u.fov - e.fov) * k }; }
+      this.setEye(e, true);
+      return;
+    }
     // follow the ball with the eyes
     if (this.camMode === 'eyes' && this.followBall && this.ball) {
       const e = this.eyes();
@@ -204,6 +259,19 @@
         e.target = lerp(e.target, bp, w);
         e.fov = e.fov + (0.9 - e.fov) * w;
       }
+      // a dismissed batter walking off: the eyes go with him
+      if (this.walkOff && this.walkOff.at) {
+        const w = smooth(this.walkOff.t / 1.2);
+        e.target = lerp(e.target, [this.walkOff.at[0], 1.1, this.walkOff.at[2]], w);
+        e.fov = e.fov + (0.55 - e.fov) * w;
+      }
+      // the user has turned their head: look that way from where you stand
+      if (this.head) {
+        const h = this.head, cp = Math.cos(h.pitch);
+        e.target = [e.eye[0] + Math.sin(h.yaw) * cp * 25, e.eye[1] + Math.sin(h.pitch) * 25, e.eye[2] + Math.cos(h.yaw) * cp * 25];
+        e.fov = Math.max(e.fov, 0.62);
+      }
+      e.fov = Math.max(0.08, Math.min(1.6, e.fov * this.zoomK));
       this.setEye(e, true);
     }
   };

@@ -76,12 +76,13 @@
     const b = M.venue.boundary;
     const shortSide = r() < 0.3 ? pick(r, ['square leg side', 'cover side', 'straight']) : null;
     const boundary = { straight: b.straight, square: b.square, short: shortSide, shortDist: shortSide ? 57.8 : null };
-    // match balls: a box of 6 new balls; some out of spec
+    // match balls: the manufacturer's box of 12 new balls; some out of spec. The umpires pick the
+    // ball for each innings from the box (Law 4.2).
     const balls = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       let mass = +(157 + r() * 5).toFixed(1), circ = +(22.45 + r() * 0.4).toFixed(2), seam = 'proud';
-      if (i === 1 || (i === 4 && r() < 0.5)) mass = +(r() < 0.5 ? 154.6 : 164.1).toFixed(1);
-      if (i === 3) circ = +(r() < 0.5 ? 22.98 : 22.31).toFixed(2);
+      if (i === 1 || (i === 4 && r() < 0.5) || i === 8) mass = +(r() < 0.5 ? 154.6 : 164.1).toFixed(1);
+      if (i === 3 || (i === 10 && r() < 0.5)) circ = +(r() < 0.5 ? 22.98 : 22.31).toFixed(2);
       if (i === 5 && r() < 0.5) seam = 'split stitch';
       balls.push({ id: 'B' + (i + 1), mass, circ, seam });
     }

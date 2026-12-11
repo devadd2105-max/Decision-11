@@ -92,12 +92,13 @@
       if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (this._pinch) this.zoom(this._pinch / d);
+        if (this._pinch) { if (!(this.onZoom && this.onZoom(this._pinch / d))) this.zoom(this._pinch / d); }
         this._pinch = d;
         return;
       }
       if (!drag) return;
       const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+      if (this.onDrag && this.onDrag(dx, dy)) { this.dirty = true; return; }
       this.cam.yaw -= dx * 0.008;
       this.cam.pitch = Math.max(-0.4, Math.min(1.52, this.cam.pitch + dy * 0.006));
       this.dirty = true;
@@ -110,7 +111,7 @@
     };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const f = Math.exp(e.deltaY * 0.001); if (!(this.onZoom && this.onZoom(f))) this.zoom(f); }, { passive: false });
   };
   View3D.prototype.zoom = function (f) {
     this.goal = null;

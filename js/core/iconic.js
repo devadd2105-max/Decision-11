@@ -100,6 +100,61 @@
       variations: [
         { q: 'Variation: the bowler breaks the wicket in his delivery stride, before his arm comes over, and the batter is out of his ground.', options: ['Out, run out', 'Not out', 'No ball', 'Wide'], answer: 0, why: 'Before the instant of expected release, the non-striker is liable to be run out: out (Law 38.3).' }
       ]
+    },
+    {
+      id: 'lillee-bat-1979', title: 'The aluminium bat', when: '15 December 1979 • WACA, Perth', match: 'Australia v England, 1st Test',
+      ruleset: 'aus-1979-perth',
+      setup: 'A tail-ender resumes his innings with a bat made of aluminium. After a few balls the fielding captain comes to you: every time the ball hits the bat it clangs, and he says the metal is marking the ball.',
+      steps: [
+        { q: 'The fielding captain complains that the bat is damaging the ball. What do you do?', type: 'mgmt',
+          options: ['Nothing: the Laws only limit the size of a bat', 'Look at the ball and the bat with your colleague, and tell the batter to change the bat', 'Send for the match referee and stop play until he arrives', 'Change the ball and carry on with the metal bat'],
+          answer: 1, why: 'The umpires judge what is fair. The bat was marking the ball, so the umpires told the batter to change it. He argued for several minutes and threw the bat away before taking a wooden one sent out from the dressing room.' },
+        { q: 'The batter refuses and takes guard again. Do you let play continue?', type: 'mgmt',
+          options: ['Yes: the bowler can bowl', 'No: play does not restart until he changes the bat', 'Yes, but award 5 penalty runs', 'Call the captains off the field'],
+          answer: 1, why: 'Once you have ruled, you do not call play until your ruling is followed. Calmly, with both captains involved, the batter is made to change it.' }
+      ],
+      variations: [
+        { q: 'Today: a batter walks out with a bat with a metal blade. Your call?', options: ['Allowed if it passes the gauge', 'Not allowed: the blade must be wood (Law 5)', 'Allowed in T20 only', 'Allowed with the fielding captain’s consent'], answer: 1, why: 'Law 5 now says the blade of the bat must be made solely of wood. The Law was changed in 1980, after this incident. Umpires also carry a bat gauge for its size.' },
+        { q: 'Today, in a T20 league with bat checks, the incoming batter’s bat will not pass through the gauge. What happens?', options: ['He may use it this innings', 'He must change it before he faces a ball', 'Five penalty runs and he keeps it', 'He is out'], answer: 1, why: 'A bat that does not pass the gauge is not allowed (Law 5, Appendix B). It is replaced before he faces. In the IPL every bat that comes onto the field is checked.' }
+      ]
+    },
+    {
+      id: 'oval-2006', title: 'The changed ball', when: '20 August 2006 • The Oval, London', match: 'England v Pakistan, 4th Test',
+      ruleset: 'mcc-2000-oval-2006',
+      setup: 'On the fourth afternoon you and your colleague inspect the ball. You both judge that its condition has been changed unfairly, though nobody saw it being done.',
+      steps: [
+        { q: 'You are both satisfied the condition of the ball has been changed unfairly. What does the Law require?', type: 'law',
+          options: ['Warn the captain only', 'Change the ball, award 5 penalty runs to the batting side and inform the fielding captain', 'Change the ball, no penalty unless someone was seen doing it', 'Stop play and ask the match referee to decide'],
+          answer: 1, why: 'Under Law 42.3 (2000 Code) the umpires change the ball, award 5 penalty runs to the batting side and inform the fielding captain. The umpires at The Oval did this and signalled the penalty runs to the scorers.' },
+        { q: 'Who chooses the replacement ball?', type: 'mgmt',
+          options: ['The fielding side', 'The batters, from a selection of balls of similar wear', 'The umpires alone', 'The match referee'],
+          answer: 1, why: 'When the ball is changed for unfair interference, the batters choose the replacement from a selection of used balls.' },
+        { q: 'After tea the fielding side do not come out in protest. You go out, wait, then remove the bails. What has happened under the Laws?', type: 'law',
+          options: ['Nothing: you wait as long as it takes', 'The side refusing to play has forfeited the match', 'The match is a draw', 'The match referee replays the session'],
+          answer: 1, why: 'Under Law 21.3 (2000 Code) a side that refuses to play loses the match. England were awarded the match: the first forfeited Test. The ICC later changed the result to a draw and then restored the original one.' }
+      ],
+      variations: [
+        { q: 'Today: a fielder is seen scraping the ball on the ground. What do you do?', options: ['Warn him', 'Change the ball, 5 penalty runs to the batting side, inform the captain and report it', 'Five penalty runs only', 'Nothing: wear is natural'], answer: 1, why: 'Law 41.3: change the ball, award 5 penalty runs, inform the fielding captain and the batters, and report it. The batters choose the replacement.' }
+      ]
+    },
+    {
+      id: 'bell-2011', title: 'Tea, or not?', when: '31 July 2011 • Trent Bridge, Nottingham', match: 'England v India, 2nd Test',
+      ruleset: 'mcc-2000-tb-2011',
+      setup: 'Last ball before tea. The striker clips it to deep square leg; a fielder dives and stops it inside the rope. The batters run three. The non-striker thinks it went for four and walks out of his ground towards the pavilion. The ball is thrown in and the bails are removed. Appeal.',
+      steps: [
+        { q: 'You had not called time. Was the ball dead when he left his ground?', type: 'law',
+          options: ['Yes: everyone thought it was four', 'No: it was still in play until it was finally settled with the keeper or bowler', 'Yes: it was the last ball before tea', 'Only if the batter thought so'],
+          answer: 1, why: 'A ball becomes dead when it is finally settled in the hands of the keeper or bowler, or a boundary is scored (Law 23 in the 2000 Code). It had not reached the rope and time had not been called.' },
+        { q: 'Your decision on the appeal?', type: 'law',
+          options: ['Not out: he was not trying to run', 'Out, run out', 'Dead ball', 'Refer it to the match referee'],
+          answer: 1, why: 'He was out of his ground when the wicket was broken with the ball in play: out, run out. The third umpire gave it.' },
+        { q: 'During tea the fielding captain asks to withdraw the appeal. What is needed?', type: 'mgmt',
+          options: ['Nothing: decisions cannot change', 'The umpires’ consent', 'The batting captain’s consent', 'A vote of the players'],
+          answer: 1, why: 'A fielding captain may withdraw an appeal with the umpires’ consent (Law 27.8 then; Law 31.8 now). The umpires agreed and the batter resumed his innings after tea.' }
+      ],
+      variations: [
+        { q: 'Today: same situation, but you had called “over” and “time” before he walked off. Decision?', options: ['Out, run out', 'Not out: the ball was already dead', 'Dead ball and 5 penalty runs', 'Refer it'], answer: 1, why: 'Calling over or time makes the ball dead (Law 20). A wicket cannot fall once the ball is dead: not out.' }
+      ]
     }
   ];
 

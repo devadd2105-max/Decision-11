@@ -423,11 +423,29 @@
       const fw = st.G && st.T ? unit(cross(sub(st.T, st.G), [0, 1, 0])) : [0, 0, -1];
       if (fw[2] > 0) { fw[0] = -fw[0]; fw[2] = -fw[2]; }
       out.push({ caps, f: st.f || [off, 0, 0], opts: { batFace: fw, skin: '#6b4430' }, at: st.pos });
-    } else out.push(this.runnerFig([off * 0.35, 0, rS.z], rS, cols.bat, t));
-    // non-striker
+    } else if (!(this.walkOff && this.walkOff.who === 'S')) out.push(this.runnerFig([this.lane('S'), 0, rS.z], rS, cols.bat, t));
+    // non-striker: stands wide of the pitch on the side away from the bowler's run-up
     let rN = this.runnerZ('N', t);
     if (b.nonStriker) { const zz = C.crease + (b.nonStriker.outOfGround ? 0.35 : -0.25); rN = { z: zz - 0.75, running: false, dir: 1 }; }
-    out.push(this.runnerFig([-off * 1.1, 0, rN.z], rN, cols.bat, t, true));
+    const nx = b.nonStriker ? -off * 1.1 : this.lane('N');
+    if (!(this.walkOff && this.walkOff.who === 'N')) out.push(this.runnerFig([nx, 0, rN.z], rN, cols.bat, t, true));
+    // a dismissed batter walks off to the pavilion, bat under his arm
+    if (this.walkOff) {
+      const W = this.walkOff;
+      if (!W.from) W.from = W.who === 'S' ? (rS.running || rS.z !== L - C.crease - 0.2 ? [this.lane('S'), 0, rS.z] : [off * 0.3, 0, L - C.crease - 0.2]) : [nx, 0, rN.z];
+      const gate = this.gate(), d = sub(gate, W.from), dist = len(d), dir = unit([d[0], 0, d[2]]);
+      const s = Math.max(0, W.t - 0.6) * 1.45;   // a pause, then a steady walk
+      if (s < dist) {
+        const at = add(W.from, mul(dir, s));
+        W.at = at;
+        const P = s > 0 ? runPose(HE.POSES.stand, s * 3.1, 0.28) : HE.POSES.stand;
+        const fig = HE.figure(P, at, dir, 1, { legs: cols.bat, shirt: cols.bat, head: shade(cols.bat, 0.6), hands: HE.COL.gloves, bigHands: true });
+        const caps = fig.caps.map(c => (c[4] === 'shin' ? [c[0], c[1], 0.075, HE.COL.pads, 'pad'] : c[4] === 'glove' ? [c[0], c[1], 0.05, c[3], 'glove'] : c));
+        const h = fig.J.hR, tip = add(h, add(mul(dir, -0.55), [0, -0.35, 0]));
+        caps.push([h, lerp(h, tip, 0.3), 0.018, HE.COL.grip, 'grip'], [lerp(h, tip, 0.3), tip, 0.05, HE.COL.bat, 'runbat']);
+        out.push({ caps, f: dir, opts: { batFace: [1, 0, 0], skin: '#6b4430' }, at: fig.J.hip });
+      } else W.at = null;
+    }
     // fielders: they walk in, then chase, pick up and throw with running legs
     b.field.forEach((fd, j) => {
       const p = this.fielderPos(j, t), q = this.fielderPos(j, t - 0.06);
@@ -462,14 +480,21 @@
     });
     // umpires (the one whose eyes we use is hidden)
     const ump = { legs: '#2b2b30', shirt: '#f2f2f2', hat: 'umpire' };
-    if (!(this.camMode === 'eyes' && this.role === 'BEU')) {
-      const u = HE.figure(this.showOut && this.role === 'BEU' ? HE.POSES.umpireOut : HE.POSES.umpire, [0.15, 0, -1.6], [0, 0, 1], 1, Object.assign({ head: '#8d5b3f' }, ump));
-      out.push({ caps: u.caps, f: [0, 0, 1], at: u.J.hip });
-    }
-    if (!(this.camMode === 'eyes' && this.role === 'SEU')) {
-      const u = HE.figure(this.showOut && this.role === 'SEU' ? HE.POSES.umpireOut : HE.POSES.umpire, [leg * 19.5, 0, L - C.crease], [-leg, 0, 0], 1, Object.assign({ head: '#c58c63' }, ump));
-      out.push({ caps: u.caps, f: [-leg, 0, 0], at: u.J.hip });
-    }
+    const intro = this.camMode === 'intro' && this.introT != null;
+    // in the walk-out both umpires come from the pavilion gate to their positions
+    const umpFig = (pos, face, outSig, skin, k) => {
+      let P = outSig ? HE.POSES.umpireOut : HE.POSES.umpire, at = pos, f = face;
+      if (intro) {
+        const g = add(this.gate(), [k * 1.3, 0, -2]);
+        const s = smooth((this.introT - 0.3) / 6.2);
+        at = lerp(g, pos, s);
+        if (s < 1) { f = unit([pos[0] - g[0], 0, pos[2] - g[2]]); if (s > 0) P = runPose(HE.POSES.stand, s * 60, 0.3); }
+      }
+      const u = HE.figure(P, at, f, 1, Object.assign({ head: skin }, ump));
+      out.push({ caps: u.caps, f, at: u.J.hip });
+    };
+    if (intro || !(this.camMode === 'eyes' && this.role === 'BEU')) umpFig([0.15, 0, -1.6], [0, 0, 1], this.showOut && this.role === 'BEU', '#8d5b3f', -1);
+    if (intro || !(this.camMode === 'eyes' && this.role === 'SEU')) umpFig([leg * 19.5, 0, L - C.crease], [-leg, 0, 0], this.showOut && this.role === 'SEU', '#c58c63', 1);
     return out;
   };
 
